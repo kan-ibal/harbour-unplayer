@@ -22,6 +22,8 @@
 #include <cmath>
 
 #include <QCoreApplication>
+#include <QDebug>
+#include <QDir>
 #include <QSettings>
 #include <QStandardPaths>
 
@@ -31,6 +33,25 @@ namespace unplayer
 {
     namespace
     {
+        QSettings* createSettings(QObject* parent)
+        {
+#ifdef UNPLAYER_SAILFISHOS
+            const QString configDir(QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation));
+            if (!configDir.isEmpty()) {
+                if (!QDir().mkpath(configDir)) {
+                    qWarning() << "Failed to create config directory:" << configDir;
+                }
+                QString appName(QCoreApplication::applicationName());
+                if (appName.isEmpty()) {
+                    appName = QStringLiteral("unplayer");
+                }
+                return new QSettings(QString::fromLatin1("%1/%2.conf").arg(configDir, appName),
+                                     QSettings::NativeFormat,
+                                     parent);
+            }
+#endif
+            return new QSettings(parent);
+        }
         const QLatin1String libraryDirectoriesKey("libraryDirectories");
         const QLatin1String openLibraryOnStartupKey("openLibraryOnStartup");
         const QLatin1String blacklistedDirectoriesKey("blacklistedDirectories");
@@ -94,6 +115,7 @@ namespace unplayer
     void Settings::setLibraryDirectories(const QStringList& directories)
     {
         mSettings->setValue(libraryDirectoriesKey, directories);
+        mSettings->sync();
         emit libraryDirectoriesChanged();
     }
 
@@ -105,6 +127,7 @@ namespace unplayer
     void Settings::setOpenLibraryOnStartup(bool open)
     {
         mSettings->setValue(openLibraryOnStartupKey, open);
+        mSettings->sync();
     }
 
     bool Settings::useAlbumArtist() const
@@ -115,6 +138,7 @@ namespace unplayer
     void Settings::setUseAlbumArtist(bool use)
     {
         mSettings->setValue(useAlbumArtistKey, use);
+        mSettings->sync();
     }
 
     QStringList Settings::blacklistedDirectories() const
@@ -125,6 +149,7 @@ namespace unplayer
     void Settings::setBlacklistedDirectories(const QStringList& directories)
     {
         mSettings->setValue(blacklistedDirectoriesKey, directories);
+        mSettings->sync();
     }
 
     QString Settings::defaultDirectory() const
@@ -135,6 +160,7 @@ namespace unplayer
     void Settings::setDefaultDirectory(const QString& directory)
     {
         mSettings->setValue(defaultDirectoryKey, directory);
+        mSettings->sync();
     }
 
     bool Settings::useDirectoryMediaArt() const
@@ -145,6 +171,7 @@ namespace unplayer
     void Settings::setUseDirectoryMediaArt(bool use)
     {
         mSettings->setValue(useDirectoryMediaArtKey, use);
+        mSettings->sync();
     }
 
     bool Settings::restorePlayerState() const
@@ -155,6 +182,7 @@ namespace unplayer
     void Settings::setRestorePlayerState(bool restore)
     {
         mSettings->setValue(restorePlayerStateKey, restore);
+        mSettings->sync();
     }
 
     bool Settings::showVideoFiles() const
@@ -165,6 +193,7 @@ namespace unplayer
     void Settings::setShowVideoFiles(bool show)
     {
         mSettings->setValue(showVideoFilesKey, show);
+        mSettings->sync();
     }
 
     bool Settings::showNowPlayingCodecInfo() const
@@ -176,6 +205,7 @@ namespace unplayer
     {
         if (show != showNowPlayingCodecInfo()) {
             mSettings->setValue(showNowPlayingCodecInfoKey, show);
+            mSettings->sync();
             emit showNowPlayingCodecInfoChanged(show);
         }
     }
@@ -189,6 +219,7 @@ namespace unplayer
     {
         if (enabled != replayGainEnabled()) {
             mSettings->setValue(replayGainEnabledKey, enabled);
+            mSettings->sync();
             emit replayGainEnabledChanged(enabled);
         }
     }
@@ -203,6 +234,7 @@ namespace unplayer
     {
         if (mode != replayGainMode()) {
             mSettings->setValue(replayGainModeKey, static_cast<int>(mode));
+            mSettings->sync();
             emit replayGainModeChanged(mode);
         }
     }
@@ -216,6 +248,7 @@ namespace unplayer
     {
         if (preventClipping != replayGainPreventClipping()) {
             mSettings->setValue(replayGainPreventClippingKey, preventClipping);
+            mSettings->sync();
             emit replayGainPreventClippingChanged(preventClipping);
         }
     }
@@ -238,6 +271,7 @@ namespace unplayer
         preamp = std::clamp(preamp, -15.0, 6.0);
         if (std::abs(preamp - replayGainPreamp()) > 1e-6) {
             mSettings->setValue(replayGainPreampKey, preamp);
+            mSettings->sync();
             emit replayGainPreampChanged(preamp);
         }
     }
@@ -260,6 +294,7 @@ namespace unplayer
         fallbackGain = std::clamp(fallbackGain, -15.0, 0.0);
         if (std::abs(fallbackGain - replayGainFallbackGain()) > 1e-6) {
             mSettings->setValue(replayGainFallbackGainKey, fallbackGain);
+            mSettings->sync();
             emit replayGainFallbackGainChanged(fallbackGain);
         }
     }
@@ -272,6 +307,7 @@ namespace unplayer
     void Settings::setArtistsSortDescending(bool descending)
     {
         mSettings->setValue(artistsSortDescendingKey, descending);
+        mSettings->sync();
     }
 
     bool Settings::albumsSortDescending() const
@@ -288,6 +324,7 @@ namespace unplayer
     {
         mSettings->setValue(albumsSortDescendingKey, descending);
         mSettings->setValue(albumsSortModeKey, sortMode);
+        mSettings->sync();
     }
 
     bool Settings::allAlbumsSortDescending() const
@@ -304,6 +341,7 @@ namespace unplayer
     {
         mSettings->setValue(allAlbumsSortDescendingKey, descending);
         mSettings->setValue(allAlbumsSortModeKey, sortMode);
+        mSettings->sync();
     }
 
     bool Settings::albumTracksSortDescending() const
@@ -320,6 +358,7 @@ namespace unplayer
     {
         mSettings->setValue(albumTracksSortDescendingKey, descending);
         mSettings->setValue(albumTracksSortModeKey, sortMode);
+        mSettings->sync();
     }
 
     bool Settings::artistTracksSortDescending() const
@@ -342,6 +381,7 @@ namespace unplayer
         mSettings->setValue(artistTracksSortDescendingKey, descending);
         mSettings->setValue(artistTracksSortModeKey, sortMode);
         mSettings->setValue(artistTracksInsideAlbumSortModeKey, insideAlbumSortMode);
+        mSettings->sync();
     }
 
     bool Settings::allTracksSortDescending() const
@@ -364,6 +404,7 @@ namespace unplayer
         mSettings->setValue(allTracksSortDescendingKey, descending);
         mSettings->setValue(allTracksSortModeKey, sortMode);
         mSettings->setValue(allTracksInsideAlbumSortModeKey, insideAlbumSortMode);
+        mSettings->sync();
     }
 
     bool Settings::genresSortDescending() const
@@ -374,6 +415,7 @@ namespace unplayer
     void Settings::setGenresSortDescending(bool descending)
     {
         mSettings->setValue(genresSortDescendingKey, descending);
+        mSettings->sync();
     }
 
     QStringList Settings::queueTracks() const
@@ -419,11 +461,12 @@ namespace unplayer
         mSettings->setValue(repeatModeKey, repeatMode);
         mSettings->setValue(playerPositionKey, playerPosition);
         mSettings->setValue(stopAfterEosKey, stopAfterEos);
+        mSettings->sync();
     }
 
     Settings::Settings(QObject* parent)
         : QObject(parent),
-          mSettings(new QSettings(this))
+          mSettings(createSettings(this))
     {
         if (!mSettings->contains(libraryDirectoriesKey)) {
             QStringList directories{QStandardPaths::writableLocation(QStandardPaths::MusicLocation)};
