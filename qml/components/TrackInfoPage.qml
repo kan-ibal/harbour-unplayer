@@ -161,6 +161,30 @@ Page {
                 label: qsTranslate("unplayer", "Channels")
                 value: trackInfo.channels
             }
+
+            DetailItem {
+                visible: trackInfo.hasReplayGainTrackGain
+                label: qsTranslate("unplayer", "ReplayGain track gain")
+                value: trackInfo.replayGainTrackGain
+            }
+
+            DetailItem {
+                visible: trackInfo.hasReplayGainTrackPeak
+                label: qsTranslate("unplayer", "ReplayGain track peak")
+                value: trackInfo.replayGainTrackPeak
+            }
+
+            DetailItem {
+                visible: trackInfo.hasReplayGainAlbumGain
+                label: qsTranslate("unplayer", "ReplayGain album gain")
+                value: trackInfo.replayGainAlbumGain
+            }
+
+            DetailItem {
+                visible: trackInfo.hasReplayGainAlbumPeak
+                label: qsTranslate("unplayer", "ReplayGain album peak")
+                value: trackInfo.replayGainAlbumPeak
+            }
         }
 
         VerticalScrollDecorator { }

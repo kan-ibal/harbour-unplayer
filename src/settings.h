@@ -27,6 +27,18 @@ class QSettings;
 
 namespace unplayer
 {
+    struct ReplayGainMode
+    {
+        Q_GADGET
+    public:
+        enum Mode
+        {
+            Track,
+            Album
+        };
+        Q_ENUM(Mode)
+    };
+
     class Settings final : public QObject
     {
         Q_OBJECT
@@ -38,6 +50,11 @@ namespace unplayer
         Q_PROPERTY(bool restorePlayerState READ restorePlayerState WRITE setRestorePlayerState)
         Q_PROPERTY(bool showVideoFiles READ showVideoFiles WRITE setShowVideoFiles)
         Q_PROPERTY(bool showNowPlayingCodecInfo READ showNowPlayingCodecInfo WRITE setShowNowPlayingCodecInfo NOTIFY showNowPlayingCodecInfoChanged)
+        Q_PROPERTY(bool replayGainEnabled READ replayGainEnabled WRITE setReplayGainEnabled NOTIFY replayGainEnabledChanged)
+        Q_PROPERTY(unplayer::ReplayGainMode::Mode replayGainMode READ replayGainMode WRITE setReplayGainMode NOTIFY replayGainModeChanged)
+        Q_PROPERTY(bool replayGainPreventClipping READ replayGainPreventClipping WRITE setReplayGainPreventClipping NOTIFY replayGainPreventClippingChanged)
+        Q_PROPERTY(double replayGainPreamp READ replayGainPreamp WRITE setReplayGainPreamp NOTIFY replayGainPreampChanged)
+        Q_PROPERTY(double replayGainFallbackGain READ replayGainFallbackGain WRITE setReplayGainFallbackGain NOTIFY replayGainFallbackGainChanged)
     public:
         static Settings* instance();
 
@@ -69,6 +86,21 @@ namespace unplayer
 
         bool showNowPlayingCodecInfo() const;
         void setShowNowPlayingCodecInfo(bool show);
+
+        bool replayGainEnabled() const;
+        void setReplayGainEnabled(bool enabled);
+
+        ReplayGainMode::Mode replayGainMode() const;
+        void setReplayGainMode(ReplayGainMode::Mode mode);
+
+        bool replayGainPreventClipping() const;
+        void setReplayGainPreventClipping(bool preventClipping);
+
+        double replayGainPreamp() const;
+        void setReplayGainPreamp(double preamp);
+
+        double replayGainFallbackGain() const;
+        void setReplayGainFallbackGain(double fallbackGain);
 
         bool artistsSortDescending() const;
         void setArtistsSortDescending(bool descending);
@@ -116,6 +148,11 @@ namespace unplayer
         QSettings* mSettings;
     signals:
         void showNowPlayingCodecInfoChanged(bool show);
+        void replayGainEnabledChanged(bool enabled);
+        void replayGainModeChanged(unplayer::ReplayGainMode::Mode mode);
+        void replayGainPreventClippingChanged(bool preventClipping);
+        void replayGainPreampChanged(double preamp);
+        void replayGainFallbackGainChanged(double fallbackGain);
         void libraryDirectoriesChanged();
     };
 }

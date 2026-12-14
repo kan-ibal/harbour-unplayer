@@ -60,6 +60,19 @@ namespace unplayer
 
     namespace tagutils
     {
+        struct ReplayGainInfo
+        {
+            std::optional<double> trackGain;
+            std::optional<double> trackPeak;
+            std::optional<double> albumGain;
+            std::optional<double> albumPeak;
+
+            inline bool isEmpty() const
+            {
+                return !trackGain && !trackPeak && !albumGain && !albumPeak;
+            }
+        };
+
         struct Info
         {
             inline Info() = default;
@@ -85,6 +98,8 @@ namespace unplayer
             int sampleRate{};
             int channels{};
 
+            ReplayGainInfo replayGain;
+
             QByteArray mediaArtData;
         };
 
@@ -101,6 +116,7 @@ namespace unplayer
         std::optional<Info> getTrackInfo(const QString& filePath, fileutils::Extension extension);
         std::optional<QByteArray> getTackMediaArtData(const QString& filePath, fileutils::Extension extension);
         std::optional<AudioCodecInfo> getTrackAudioCodecInfo(const QString& filePath, fileutils::Extension extension);
+        std::optional<ReplayGainInfo> getTrackReplayGainInfo(const QString& filePath, fileutils::Extension extension);
 
         template<bool IncrementTrackNumber>
         std::vector<Info> saveTags(const QStringList& files, const QVariantMap& tags, const std::function<void(Info&)>& callback);

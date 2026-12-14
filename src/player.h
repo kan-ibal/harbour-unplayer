@@ -19,7 +19,11 @@
 #ifndef UNPLAYER_PLAYER_H
 #define UNPLAYER_PLAYER_H
 
+#include <optional>
+
 #include <QMediaPlayer>
+
+#include "tagutils.h"
 
 namespace unplayer
 {
@@ -46,6 +50,7 @@ namespace unplayer
 
     private:
         Player(QObject* parent);
+        void updateReplayGainVolume();
 
         Queue* mQueue;
         bool mSettingNewTrack;
@@ -54,6 +59,8 @@ namespace unplayer
 
         bool mStopAfterEos;
         bool mStoppedAfterEos;
+
+        std::optional<tagutils::ReplayGainInfo> mCurrentReplayGain;
 
     signals:
         void playingChanged();

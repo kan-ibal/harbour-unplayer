@@ -47,8 +47,14 @@ namespace
     int handleNoGuiCommandLineArguments(int& argc, char** argv, const CommandLineArgs& args)
     {
         QCoreApplication app(argc, argv);
+#ifdef UNPLAYER_SAILFISHOS
+        QCoreApplication::setOrganizationName(QLatin1String("org.equeim"));
+        QCoreApplication::setOrganizationDomain(QLatin1String("org.equeim"));
+        QCoreApplication::setApplicationName(QLatin1String("unplayer"));
+#else
         QCoreApplication::setOrganizationName(QCoreApplication::applicationName());
         QCoreApplication::setOrganizationDomain(QCoreApplication::applicationName());
+#endif
 
         if (args.resetLibrary) {
             LibraryUtils::instance()->resetDatabase();

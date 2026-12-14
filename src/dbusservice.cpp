@@ -40,7 +40,7 @@ namespace unplayer
                 qWarning() << "Failed to register D-Bus object" << connection.lastError();
             }
         } else {
-            qWarning() << "Failed toregister D-Bus service" << connection.lastError();
+            qWarning() << "Failed to register D-Bus service" << connection.lastError();
         }
     }
 

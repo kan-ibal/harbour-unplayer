@@ -19,10 +19,12 @@
 #include "tagutils.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include <QCoreApplication>
 #include <QDebug>
 #include <QFileInfo>
+#include <QLocale>
 #include <QMimeDatabase>
 
 #include <aifffile.h>
@@ -36,6 +38,7 @@
 #include <oggflacfile.h>
 #include <opusfile.h>
 #include <speexfile.h>
+#include <textidentificationframe.h>
 #include <tpropertymap.h>
 #include <vorbisfile.h>
 #include <wavfile.h>
@@ -120,6 +123,207 @@ namespace unplayer
             const QLatin1String oggOpusMimeType("audio/x-opus+ogg");
             const QLatin1String oggSpeexMimeType("audio/x-speex+ogg");
             const QLatin1String oggFlacMimeType("audio/x-flac+ogg");
+
+            std::optional<double> parseDoubleC(QString text)
+            {
+                text = text.trimmed();
+                if (text.isEmpty()) {
+                    return std::nullopt;
+                }
+                bool ok = false;
+                double value = QLocale::c().toDouble(text, &ok);
+                if (!ok && text.contains(QLatin1Char(','))) {
+                    text.replace(QLatin1Char(','), QLatin1Char('.'));
+                    value = QLocale::c().toDouble(text, &ok);
+                }
+                if (ok && std::isfinite(value)) {
+                    return value;
+                }
+                return std::nullopt;
+            }
+
+            std::optional<double> parseGainDb(QString text)
+            {
+                text = text.trimmed();
+                if (text.endsWith(QLatin1String("dB"), Qt::CaseInsensitive) ||
+                        text.endsWith(QLatin1String("LU"), Qt::CaseInsensitive)) {
+                    text.chop(2);
+                }
+                const auto value = parseDoubleC(text);
+                if (value && *value >= -60.0 && *value <= 60.0) {
+                    return value;
+                }
+                return std::nullopt;
+            }
+
+            std::optional<double> parsePeak(const QString& text)
+            {
+                const auto value = parseDoubleC(text);
+                if (value && *value > 0.0 && *value <= 10.0) {
+                    return value;
+                }
+                return std::nullopt;
+            }
+
+            std::optional<double> parseReferenceLoudnessOffsetDb(QString text)
+            {
+                text = text.trimmed();
+                if (text.endsWith(QLatin1String("LUFS"), Qt::CaseInsensitive)) {
+                    text.chop(4);
+                } else if (text.endsWith(QLatin1String("dB"), Qt::CaseInsensitive) ||
+                           text.endsWith(QLatin1String("LU"), Qt::CaseInsensitive)) {
+                    text.chop(2);
+                }
+                const auto value = parseDoubleC(text);
+                if (!value) {
+                    return std::nullopt;
+                }
+                if (*value <= 0.0 && *value >= -40.0) {
+                    // ReplayGain 2.0 LUFS target is -18.0 LUFS
+                    return -18.0 - *value;
+                }
+                if (*value >= 60.0 && *value <= 110.0) {
+                    // ReplayGain 1.0 dB SPL target is 89.0 dB
+                    return 89.0 - *value;
+                }
+                return std::nullopt;
+            }
+
+            std::optional<double> parseR128GainDb(const QString& text)
+            {
+                bool ok = false;
+                const int q78Value = text.trimmed().toInt(&ok, 10);
+                if (ok && q78Value >= -32768 && q78Value <= 32767) {
+                    // RFC 7845: Q7.8 signed fixed-point dB relative to -23.0 LUFS (+5.0 dB to reach -18.0 LUFS)
+                    return (static_cast<double>(q78Value) / 256.0) + 5.0;
+                }
+                return std::nullopt;
+            }
+
+            struct RawReplayGainTags
+            {
+                std::optional<double> rgTrackGain;
+                std::optional<double> rgAlbumGain;
+                std::optional<double> rgTrackPeak;
+                std::optional<double> rgAlbumPeak;
+                std::optional<double> referenceOffsetDb;
+                std::optional<double> r128TrackGain;
+                std::optional<double> r128AlbumGain;
+
+                void fillField(const QString& keyUpper, const QString& value)
+                {
+                    if (keyUpper == QLatin1String("REPLAYGAIN_TRACK_GAIN")) {
+                        if (!rgTrackGain) {
+                            rgTrackGain = parseGainDb(value);
+                        }
+                    } else if (keyUpper == QLatin1String("REPLAYGAIN_ALBUM_GAIN")) {
+                        if (!rgAlbumGain) {
+                            rgAlbumGain = parseGainDb(value);
+                        }
+                    } else if (keyUpper == QLatin1String("REPLAYGAIN_TRACK_PEAK")) {
+                        if (!rgTrackPeak) {
+                            rgTrackPeak = parsePeak(value);
+                        }
+                    } else if (keyUpper == QLatin1String("REPLAYGAIN_ALBUM_PEAK")) {
+                        if (!rgAlbumPeak) {
+                            rgAlbumPeak = parsePeak(value);
+                        }
+                    } else if (keyUpper == QLatin1String("REPLAYGAIN_REFERENCE_LOUDNESS")) {
+                        if (!referenceOffsetDb) {
+                            referenceOffsetDb = parseReferenceLoudnessOffsetDb(value);
+                        }
+                    } else if (keyUpper == QLatin1String("R128_TRACK_GAIN")) {
+                        if (!r128TrackGain) {
+                            r128TrackGain = parseR128GainDb(value);
+                        }
+                    } else if (keyUpper == QLatin1String("R128_ALBUM_GAIN")) {
+                        if (!r128AlbumGain) {
+                            r128AlbumGain = parseR128GainDb(value);
+                        }
+                    }
+                }
+
+                void readFromPropertyMap(const TagLib::PropertyMap& properties)
+                {
+                    for (const auto& entry : properties) {
+                        if (!entry.second.isEmpty()) {
+                            fillField(toQString(entry.first).toUpper(), toQString(entry.second.front()));
+                        }
+                    }
+                }
+
+                void readFromID3v2(const TagLib::ID3v2::Tag* tag)
+                {
+                    if (!tag) {
+                        return;
+                    }
+                    const TagLib::ID3v2::FrameListMap& frameListMap = tag->frameListMap();
+                    const auto found(frameListMap.find("TXXX"));
+                    if (found != frameListMap.end()) {
+                        for (const TagLib::ID3v2::Frame* frame : found->second) {
+                            const auto* txxxFrame = dynamic_cast<const TagLib::ID3v2::UserTextIdentificationFrame*>(frame);
+                            if (txxxFrame) {
+                                const TagLib::StringList fields(txxxFrame->fieldList());
+                                if (fields.size() >= 2) {
+                                    fillField(toQString(txxxFrame->description()).toUpper(), toQString(fields[1]));
+                                }
+                            }
+                        }
+                    }
+                }
+
+                void readFromApe(const TagLib::APE::Tag* tag)
+                {
+                    if (!tag) {
+                        return;
+                    }
+                    for (const auto& entry : tag->itemListMap()) {
+                        if (entry.second.type() == TagLib::APE::Item::Text && !entry.second.isEmpty()) {
+                            fillField(toQString(entry.first).toUpper(), toQString(entry.second.toString()));
+                        }
+                    }
+                }
+
+                void readFromMp4(const TagLib::MP4::Tag* tag)
+                {
+                    if (!tag) {
+                        return;
+                    }
+                    for (const auto& entry : tag->itemMap()) {
+                        const TagLib::StringList values(entry.second.toStringList());
+                        if (!values.isEmpty()) {
+                            QString key(toQString(entry.first).toUpper());
+                            if (key.startsWith(QLatin1String("----:"))) {
+                                const int idx = key.lastIndexOf(QLatin1Char(':'));
+                                if (idx != -1) {
+                                    key = key.mid(idx + 1);
+                                }
+                            }
+                            fillField(key, toQString(values.front()));
+                        }
+                    }
+                }
+
+                ReplayGainInfo resolve(fileutils::AudioCodec audioCodec) const
+                {
+                    ReplayGainInfo info;
+                    const double refOffset = referenceOffsetDb.value_or(0.0);
+                    const std::optional<double> normalizedRgTrackGain = rgTrackGain ? std::optional<double>(*rgTrackGain + refOffset) : std::nullopt;
+                    const std::optional<double> normalizedRgAlbumGain = rgAlbumGain ? std::optional<double>(*rgAlbumGain + refOffset) : std::nullopt;
+
+                    if (audioCodec == fileutils::AudioCodec::Opus) {
+                        info.trackGain = r128TrackGain ? r128TrackGain : normalizedRgTrackGain;
+                        info.albumGain = r128AlbumGain ? r128AlbumGain : normalizedRgAlbumGain;
+                    } else {
+                        info.trackGain = normalizedRgTrackGain ? normalizedRgTrackGain : r128TrackGain;
+                        info.albumGain = normalizedRgAlbumGain ? normalizedRgAlbumGain : r128AlbumGain;
+                    }
+
+                    info.trackPeak = rgTrackPeak;
+                    info.albumPeak = rgAlbumPeak;
+                    return info;
+                }
+            };
 
             template<typename ReturnValue>
             class Processor
@@ -328,6 +532,10 @@ namespace unplayer
                     info.sampleRate = audioProperties->sampleRate();
                     info.channels = audioProperties->channels();
 
+                    RawReplayGainTags rawRg;
+                    rawRg.readFromPropertyMap(properties);
+                    info.replayGain = rawRg.resolve(audioCodec);
+
                     return info;
                 }
 
@@ -340,6 +548,11 @@ namespace unplayer
                         setMediaArtFromFlacPictures(*info, file.pictureList());
                         if (info->mediaArtData.isEmpty() && file.hasID3v2Tag()) {
                             setMediaArtFromIDv2Tag(*info, file.ID3v2Tag());
+                        }
+                        if (info->replayGain.isEmpty() && file.hasID3v2Tag()) {
+                            RawReplayGainTags rawRg;
+                            rawRg.readFromID3v2(file.ID3v2Tag());
+                            info->replayGain = rawRg.resolve(audioCodec);
                         }
                     }
                     return info;
@@ -359,6 +572,11 @@ namespace unplayer
                                 setMediaArt(*info, covers.front().data());
                             }
                         }
+
+                        RawReplayGainTags rawRg;
+                        rawRg.readFromPropertyMap(file.properties());
+                        rawRg.readFromMp4(file.tag());
+                        info->replayGain = rawRg.resolve(audioCodec);
                     }
                     return info;
                 }
@@ -373,6 +591,16 @@ namespace unplayer
                         if (info->mediaArtData.isEmpty() && file.hasAPETag()) {
                             setMediaArtFromApeTag(*info, file.APETag());
                         }
+
+                        RawReplayGainTags rawRg;
+                        rawRg.readFromPropertyMap(file.properties());
+                        if (file.hasID3v2Tag()) {
+                            rawRg.readFromID3v2(file.ID3v2Tag());
+                        }
+                        if (file.hasAPETag()) {
+                            rawRg.readFromApe(file.APETag());
+                        }
+                        info->replayGain = rawRg.resolve(audioCodec);
                     }
                     return info;
                 }
@@ -423,6 +651,10 @@ namespace unplayer
                         info->bitDepth = file.audioProperties()->bitsPerSample();
                         if (file.hasAPETag()) {
                             setMediaArtFromApeTag(*info, file.APETag());
+                            RawReplayGainTags rawRg;
+                            rawRg.readFromPropertyMap(file.properties());
+                            rawRg.readFromApe(file.APETag());
+                            info->replayGain = rawRg.resolve(audioCodec);
                         }
                     }
                     return info;
@@ -435,6 +667,10 @@ namespace unplayer
                         info->bitDepth = file.audioProperties()->bitsPerSample();
                         if (file.hasID3v2Tag()) {
                             setMediaArtFromIDv2Tag(*info, file.ID3v2Tag());
+                            RawReplayGainTags rawRg;
+                            rawRg.readFromPropertyMap(file.properties());
+                            rawRg.readFromID3v2(file.ID3v2Tag());
+                            info->replayGain = rawRg.resolve(audioCodec);
                         }
                     }
                     return info;
@@ -447,6 +683,10 @@ namespace unplayer
                         info->bitDepth = file.audioProperties()->bitsPerSample();
                         if (file.hasID3v2Tag()) {
                             setMediaArtFromIDv2Tag(*info, file.tag());
+                            RawReplayGainTags rawRg;
+                            rawRg.readFromPropertyMap(file.properties());
+                            rawRg.readFromID3v2(file.tag());
+                            info->replayGain = rawRg.resolve(audioCodec);
                         }
                     }
                     return info;
@@ -633,6 +873,117 @@ namespace unplayer
                 }
             };
 
+            class ReplayGainProcessor final : public Processor<ReplayGainInfo>
+            {
+                using Processor::processFile;
+
+                std::optional<ReplayGainInfo> processBaseFile(const QString& filePath, TagLib::File& file, fileutils::AudioCodec audioCodec) override
+                {
+                    if (!file.isValid()) {
+                        error(filePath, errorCauseExtensionDoesntMatch);
+                        return std::nullopt;
+                    }
+                    RawReplayGainTags rawRg;
+                    rawRg.readFromPropertyMap(file.properties());
+                    return rawRg.resolve(audioCodec);
+                }
+
+                std::optional<ReplayGainInfo> processFile(const QString& filePath, TagLib::FLAC::File&& file, fileutils::AudioCodec audioCodec) override
+                {
+                    if (!file.isValid()) {
+                        error(filePath, errorCauseExtensionDoesntMatch);
+                        return std::nullopt;
+                    }
+                    RawReplayGainTags rawRg;
+                    rawRg.readFromPropertyMap(file.properties());
+                    if (file.hasID3v2Tag()) {
+                        rawRg.readFromID3v2(file.ID3v2Tag());
+                    }
+                    return rawRg.resolve(audioCodec);
+                }
+
+                std::optional<ReplayGainInfo> processFile(const QString& filePath, TagLib::MP4::File&& file, fileutils::AudioCodec audioCodec) override
+                {
+                    if (!file.isValid()) {
+                        error(filePath, errorCauseExtensionDoesntMatch);
+                        return std::nullopt;
+                    }
+                    RawReplayGainTags rawRg;
+                    rawRg.readFromPropertyMap(file.properties());
+                    rawRg.readFromMp4(file.tag());
+                    return rawRg.resolve(audioCodec);
+                }
+
+                std::optional<ReplayGainInfo> processFile(const QString& filePath, TagLib::MPEG::File&& file, fileutils::AudioCodec audioCodec) override
+                {
+                    if (!file.isValid()) {
+                        error(filePath, errorCauseExtensionDoesntMatch);
+                        return std::nullopt;
+                    }
+                    RawReplayGainTags rawRg;
+                    rawRg.readFromPropertyMap(file.properties());
+                    if (file.hasID3v2Tag()) {
+                        rawRg.readFromID3v2(file.ID3v2Tag());
+                    }
+                    if (file.hasAPETag()) {
+                        rawRg.readFromApe(file.APETag());
+                    }
+                    return rawRg.resolve(audioCodec);
+                }
+
+                std::optional<ReplayGainInfo> processFile(const QString& filePath, TagLib::APE::File&& file, fileutils::AudioCodec audioCodec) override
+                {
+                    if (!file.isValid()) {
+                        error(filePath, errorCauseExtensionDoesntMatch);
+                        return std::nullopt;
+                    }
+                    RawReplayGainTags rawRg;
+                    rawRg.readFromPropertyMap(file.properties());
+                    if (file.hasAPETag()) {
+                        rawRg.readFromApe(file.APETag());
+                    }
+                    return rawRg.resolve(audioCodec);
+                }
+
+                std::optional<ReplayGainInfo> processFile(const QString& filePath, TagLib::RIFF::WAV::File&& file, fileutils::AudioCodec audioCodec) override
+                {
+                    if (!file.isValid()) {
+                        error(filePath, errorCauseExtensionDoesntMatch);
+                        return std::nullopt;
+                    }
+                    RawReplayGainTags rawRg;
+                    rawRg.readFromPropertyMap(file.properties());
+                    if (file.hasID3v2Tag()) {
+                        rawRg.readFromID3v2(file.ID3v2Tag());
+                    }
+                    return rawRg.resolve(audioCodec);
+                }
+
+                std::optional<ReplayGainInfo> processFile(const QString& filePath, TagLib::RIFF::AIFF::File&& file, fileutils::AudioCodec audioCodec) override
+                {
+                    if (!file.isValid()) {
+                        error(filePath, errorCauseExtensionDoesntMatch);
+                        return std::nullopt;
+                    }
+                    RawReplayGainTags rawRg;
+                    rawRg.readFromPropertyMap(file.properties());
+                    if (file.hasID3v2Tag()) {
+                        rawRg.readFromID3v2(file.tag());
+                    }
+                    return rawRg.resolve(audioCodec);
+                }
+
+                std::optional<ReplayGainInfo> processOnlyMimeType(const QString&, QLatin1String, fileutils::AudioCodec) override
+                {
+                    return std::nullopt;
+                }
+
+                void error(const QString& filePath, const char* errorCause) override
+                {
+                    qWarning().nospace() << "Warning: can't extract ReplayGain tags for file:" << filePath << ": " << errorCause;
+                }
+            };
+
             class SaveProcessor final : public ExtractProcessor
             {
             public:
@@ -694,6 +1045,11 @@ namespace unplayer
         std::optional<AudioCodecInfo> getTrackAudioCodecInfo(const QString& filePath, fileutils::Extension extension)
         {
             return AudioFormatProcessor().process(filePath, extension);
+        }
+
+        std::optional<ReplayGainInfo> getTrackReplayGainInfo(const QString& filePath, fileutils::Extension extension)
+        {
+            return ReplayGainProcessor().process(filePath, extension);
         }
 
         template<bool IncrementTrackNumber>

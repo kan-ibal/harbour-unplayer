@@ -61,6 +61,7 @@ namespace unplayer
         qRegisterMetaType<std::vector<int>>();
         qRegisterMetaType<LibraryTrack>();
         qRegisterMetaType<std::vector<LibraryTrack>>();
+        qRegisterMetaType<ReplayGainMode::Mode>();
 
         const char* url = "harbour.unplayer";
         const int major = 0;
@@ -69,6 +70,7 @@ namespace unplayer
         qmlRegisterType<DBusService>(url, major, minor, "DBusService");
 
         qmlRegisterSingletonType<Settings>(url, major, minor, "Settings", [](QQmlEngine*, QJSEngine*) -> QObject* { return Settings::instance(); });
+        qmlRegisterUncreatableType<ReplayGainMode>(url, major, minor, "ReplayGainMode", QString());
         qmlRegisterSingletonType<LibraryUtils>(url, major, minor, "LibraryUtils", [](QQmlEngine*, QJSEngine*) -> QObject* { return LibraryUtils::instance(); });
 
         qmlRegisterSingletonType<Player>(url, major, minor, "Player", [](QQmlEngine*, QJSEngine*) -> QObject* { return Player::instance(); });

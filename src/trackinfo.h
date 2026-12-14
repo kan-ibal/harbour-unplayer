@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Unplayer
  * Copyright (C) 2015-2019 Alexey Rochev <equeim@gmail.com>
  *
@@ -56,6 +56,14 @@ namespace unplayer
         Q_PROPERTY(QString bitDepth READ bitDepth NOTIFY loaded)
         Q_PROPERTY(QString sampleRate READ sampleRate NOTIFY loaded)
         Q_PROPERTY(int channels READ channels NOTIFY loaded)
+        Q_PROPERTY(bool hasReplayGainTrackGain READ hasReplayGainTrackGain NOTIFY loaded)
+        Q_PROPERTY(QString replayGainTrackGain READ replayGainTrackGain NOTIFY loaded)
+        Q_PROPERTY(bool hasReplayGainTrackPeak READ hasReplayGainTrackPeak NOTIFY loaded)
+        Q_PROPERTY(QString replayGainTrackPeak READ replayGainTrackPeak NOTIFY loaded)
+        Q_PROPERTY(bool hasReplayGainAlbumGain READ hasReplayGainAlbumGain NOTIFY loaded)
+        Q_PROPERTY(QString replayGainAlbumGain READ replayGainAlbumGain NOTIFY loaded)
+        Q_PROPERTY(bool hasReplayGainAlbumPeak READ hasReplayGainAlbumPeak NOTIFY loaded)
+        Q_PROPERTY(QString replayGainAlbumPeak READ replayGainAlbumPeak NOTIFY loaded)
 
     public:
         const QString& filePath() const;
@@ -86,6 +94,14 @@ namespace unplayer
         QString bitDepth() const;
         QString sampleRate() const;
         int channels() const;
+        bool hasReplayGainTrackGain() const;
+        QString replayGainTrackGain() const;
+        bool hasReplayGainTrackPeak() const;
+        QString replayGainTrackPeak() const;
+        bool hasReplayGainAlbumGain() const;
+        QString replayGainAlbumGain() const;
+        bool hasReplayGainAlbumPeak() const;
+        QString replayGainAlbumPeak() const;
 
     private:
         QString mFilePath;

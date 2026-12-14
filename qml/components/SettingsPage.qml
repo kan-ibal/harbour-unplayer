@@ -72,6 +72,74 @@ Page {
                 onCheckedChanged: Unplayer.Settings.showNowPlayingCodecInfo = checked
             }
 
+            TextSwitch {
+                id: replayGainSwitch
+                text: qsTranslate("unplayer", "Enable ReplayGain")
+                description: qsTranslate("unplayer", "Normalize playback volume using ReplayGain v2 metadata")
+                checked: Unplayer.Settings.replayGainEnabled
+                onCheckedChanged: Unplayer.Settings.replayGainEnabled = checked
+            }
+
+            ComboBox {
+                visible: replayGainSwitch.checked
+                label: qsTranslate("unplayer", "ReplayGain mode")
+                menu: ContextMenu {
+                    MenuItem {
+                        text: qsTranslate("unplayer", "Track")
+                        onClicked: Unplayer.Settings.replayGainMode = Unplayer.ReplayGainMode.Track
+                    }
+                    MenuItem {
+                        text: qsTranslate("unplayer", "Album")
+                        onClicked: Unplayer.Settings.replayGainMode = Unplayer.ReplayGainMode.Album
+                    }
+                }
+                Component.onCompleted: {
+                    if (Unplayer.Settings.replayGainMode === Unplayer.ReplayGainMode.Album) {
+                        currentIndex = 1
+                    }
+                }
+            }
+
+            TextSwitch {
+                visible: replayGainSwitch.checked
+                text: qsTranslate("unplayer", "Prevent clipping")
+                description: qsTranslate("unplayer", "Limit gain using peak amplitude metadata")
+                checked: Unplayer.Settings.replayGainPreventClipping
+                onCheckedChanged: Unplayer.Settings.replayGainPreventClipping = checked
+            }
+
+            Slider {
+                visible: replayGainSwitch.checked
+                width: parent.width
+                label: qsTranslate("unplayer", "Pre-amp")
+                minimumValue: -15.0
+                maximumValue: 6.0
+                stepSize: 0.5
+                valueText: {
+                    var formatted = value.toLocaleString(Qt.locale(), 'f', 1)
+                    if (value > 0) {
+                        return qsTranslate("unplayer", "+%1 dB").arg(formatted)
+                    }
+                    return qsTranslate("unplayer", "%1 dB").arg(formatted)
+                }
+                Component.onCompleted: value = Unplayer.Settings.replayGainPreamp
+                onReleased: Unplayer.Settings.replayGainPreamp = value
+                onCanceled: Unplayer.Settings.replayGainPreamp = value
+            }
+
+            Slider {
+                visible: replayGainSwitch.checked
+                width: parent.width
+                label: qsTranslate("unplayer", "Fallback gain (without ReplayGain)")
+                minimumValue: -15.0
+                maximumValue: 0.0
+                stepSize: 0.5
+                valueText: qsTranslate("unplayer", "%1 dB").arg(value.toLocaleString(Qt.locale(), 'f', 1))
+                Component.onCompleted: value = Unplayer.Settings.replayGainFallbackGain
+                onReleased: Unplayer.Settings.replayGainFallbackGain = value
+                onCanceled: Unplayer.Settings.replayGainFallbackGain = value
+            }
+
             SectionHeader {
                 text: qsTranslate("unplayer", "Directories")
             }

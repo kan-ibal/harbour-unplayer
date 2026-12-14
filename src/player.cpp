@@ -18,8 +18,12 @@
 
 #include "player.h"
 
+#include <algorithm>
+#include <cmath>
+
 #include <QCoreApplication>
 #include <QDebug>
+#include <QFileInfo>
 #include <QMediaContent>
 #include <QUrl>
 
@@ -29,6 +33,7 @@
 #include <notification.h>
 #endif
 
+#include "fileutils.h"
 #include "queue.h"
 #include "settings.h"
 
@@ -190,7 +195,9 @@ namespace unplayer
 
         QObject::connect(this, &Player::mediaStatusChanged, this, [=](MediaStatus status) {
             qInfo() << "mediaStatusChanged" << status;
-            if (status == EndOfMedia) {
+            if (status == LoadedMedia || status == BufferedMedia) {
+                updateReplayGainVolume();
+            } else if (status == EndOfMedia) {
                 if (mStopAfterEos) {
                     mStoppedAfterEos = true;
                 } else {
@@ -212,10 +219,29 @@ namespace unplayer
             mpris->setPosition(position * 1000);
         });
 
+        const auto settings = Settings::instance();
+        QObject::connect(settings, &Settings::replayGainEnabledChanged, this, [this](bool) {
+            updateReplayGainVolume();
+        });
+        QObject::connect(settings, &Settings::replayGainModeChanged, this, [this](ReplayGainMode::Mode) {
+            updateReplayGainVolume();
+        });
+        QObject::connect(settings, &Settings::replayGainPreventClippingChanged, this, [this](bool) {
+            updateReplayGainVolume();
+        });
+        QObject::connect(settings, &Settings::replayGainPreampChanged, this, [this](double) {
+            updateReplayGainVolume();
+        });
+        QObject::connect(settings, &Settings::replayGainFallbackGainChanged, this, [this](double) {
+            updateReplayGainVolume();
+        });
+
         QObject::connect(mQueue, &Queue::currentTrackChanged, this, [=](bool setAsCurrentWasSet) {
             qInfo() << "currentTrackChanged, setAsCurrentWasSet =" << setAsCurrentWasSet;
             qInfo("currentIndex = %d", mQueue->currentIndex());
             if (mQueue->currentIndex() == -1) {
+                mCurrentReplayGain.reset();
+                updateReplayGainVolume();
                 setMedia(QMediaContent());
 
                 mpris->setCanPlay(false);
@@ -228,8 +254,16 @@ namespace unplayer
                 const QueueTrack* track = mQueue->tracks()[static_cast<size_t>(mQueue->currentIndex())].get();
                 qInfo() << "track =" << track->url;
 
+                if (track->url.isLocalFile()) {
+                    const QString filePath(track->url.path());
+                    mCurrentReplayGain = tagutils::getTrackReplayGainInfo(filePath, fileutils::extensionFromSuffix(QFileInfo(filePath).suffix()));
+                } else {
+                    mCurrentReplayGain.reset();
+                }
+
                 mSettingNewTrack = true;
                 setMedia(track->url);
+                updateReplayGainVolume();
                 mSettingNewTrack = false;
 
                 if (mRestoringTracks) {
@@ -289,5 +323,60 @@ namespace unplayer
                 mQueue->setShuffle(shuffle);
             }
         });
+    }
+
+    void Player::updateReplayGainVolume()
+    {
+        const auto settings = Settings::instance();
+        if (!settings->replayGainEnabled()) {
+            if (volume() != 100) {
+                setVolume(100);
+            }
+            return;
+        }
+
+        std::optional<double> gainDb;
+        std::optional<double> peak;
+        if (mCurrentReplayGain) {
+            if (settings->replayGainMode() == ReplayGainMode::Album) {
+                if (mCurrentReplayGain->albumGain) {
+                    gainDb = mCurrentReplayGain->albumGain;
+                    peak = mCurrentReplayGain->albumPeak ? mCurrentReplayGain->albumPeak : mCurrentReplayGain->trackPeak;
+                } else if (mCurrentReplayGain->trackGain) {
+                    gainDb = mCurrentReplayGain->trackGain;
+                    peak = mCurrentReplayGain->trackPeak ? mCurrentReplayGain->trackPeak : mCurrentReplayGain->albumPeak;
+                }
+            } else {
+                if (mCurrentReplayGain->trackGain) {
+                    gainDb = mCurrentReplayGain->trackGain;
+                    peak = mCurrentReplayGain->trackPeak ? mCurrentReplayGain->trackPeak : mCurrentReplayGain->albumPeak;
+                } else if (mCurrentReplayGain->albumGain) {
+                    gainDb = mCurrentReplayGain->albumGain;
+                    peak = mCurrentReplayGain->albumPeak ? mCurrentReplayGain->albumPeak : mCurrentReplayGain->trackPeak;
+                }
+            }
+        }
+
+        const double totalGainDb = gainDb
+                ? (*gainDb + settings->replayGainPreamp())
+                : settings->replayGainFallbackGain();
+
+        double linearGain = std::pow(10.0, totalGainDb / 20.0);
+        if (settings->replayGainPreventClipping() && peak && *peak > 0.0) {
+            const double maxLinearGain = 1.0 / (*peak);
+            if (linearGain > maxLinearGain) {
+                linearGain = maxLinearGain;
+            }
+        }
+
+        const int targetVolume = std::clamp(static_cast<int>(std::lround(linearGain * 100.0)), 0, 100);
+        qInfo("ReplayGain: gain = %s dB, peak = %s, total = %.2f dB, volume = %d%%",
+              gainDb ? QByteArray::number(*gainDb, 'f', 2).constData() : "none",
+              peak ? QByteArray::number(*peak, 'f', 6).constData() : "none",
+              totalGainDb,
+              targetVolume);
+        if (volume() != targetVolume) {
+            setVolume(targetVolume);
+        }
     }
 }

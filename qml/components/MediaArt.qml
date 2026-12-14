@@ -20,10 +20,17 @@ import QtQuick 2.2
 import Sailfish.Silica 1.0
 
 Item {
+    id: root
+
     property bool highlighted
     property int size
-    property alias source: mediaArtImage.source
+    property string source
     property string fallbackIcon: "image://theme/icon-m-music"
+
+    readonly property bool _hasValidSource: source.length > 0 &&
+                                            source !== "/" &&
+                                            source !== "file://" &&
+                                            source !== "file:///"
 
     width: size
     height: size
@@ -41,30 +48,34 @@ Item {
                 color: Theme.rgba(Theme.primaryColor, 0.05)
             }
         }
-        visible: !mediaArtImage.visible
+        visible: !mediaArtImageLoader.item || !mediaArtImageLoader.item.visible
 
         Image {
             anchors.centerIn: parent
             asynchronous: true
-            source: highlighted ? fallbackIcon + "?" + Theme.highlightColor :
-                                  fallbackIcon
+            source: root.highlighted ? root.fallbackIcon + "?" + Theme.highlightColor :
+                                       root.fallbackIcon
         }
     }
 
-    Image {
-        id: mediaArtImage
+    Loader {
+        id: mediaArtImageLoader
 
         anchors.fill: parent
-        asynchronous: true
-        fillMode: Image.PreserveAspectCrop
-        sourceSize.height: size
-        visible: status === Image.Ready
+        active: root._hasValidSource
+        sourceComponent: Image {
+            asynchronous: true
+            fillMode: Image.PreserveAspectCrop
+            source: root.source
+            sourceSize.height: root.size
+            visible: status === Image.Ready
 
-        Rectangle {
-            anchors.fill: parent
-            color: Theme.highlightBackgroundColor
-            opacity: Theme.highlightBackgroundOpacity
-            visible: highlighted
+            Rectangle {
+                anchors.fill: parent
+                color: Theme.highlightBackgroundColor
+                opacity: Theme.highlightBackgroundOpacity
+                visible: root.highlighted
+            }
         }
     }
 }

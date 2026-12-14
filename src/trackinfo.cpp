@@ -20,6 +20,7 @@
 
 #include <QCoreApplication>
 #include <QFileInfo>
+#include <QLocale>
 #include <QMimeDatabase>
 #include <QtConcurrentRun>
 
@@ -33,6 +34,26 @@ namespace unplayer
         inline QString joinList(const QStringList& list)
         {
             return list.join(QLatin1String(", "));
+        }
+
+        inline QString formatReplayGainDb(const std::optional<double>& gain)
+        {
+            if (!gain) {
+                return QString();
+            }
+            const QString formatted = QLocale().toString(*gain, 'f', 2);
+            if (*gain > 0.0) {
+                return qApp->translate("unplayer", "+%1 dB").arg(formatted);
+            }
+            return qApp->translate("unplayer", "%1 dB").arg(formatted);
+        }
+
+        inline QString formatReplayGainPeak(const std::optional<double>& peak)
+        {
+            if (!peak) {
+                return QString();
+            }
+            return QLocale().toString(*peak, 'f', 6);
         }
     }
 
@@ -167,6 +188,46 @@ namespace unplayer
     int TrackInfo::channels() const
     {
         return mInfo.channels;
+    }
+
+    bool TrackInfo::hasReplayGainTrackGain() const
+    {
+        return mInfo.replayGain.trackGain.has_value();
+    }
+
+    QString TrackInfo::replayGainTrackGain() const
+    {
+        return formatReplayGainDb(mInfo.replayGain.trackGain);
+    }
+
+    bool TrackInfo::hasReplayGainTrackPeak() const
+    {
+        return mInfo.replayGain.trackPeak.has_value();
+    }
+
+    QString TrackInfo::replayGainTrackPeak() const
+    {
+        return formatReplayGainPeak(mInfo.replayGain.trackPeak);
+    }
+
+    bool TrackInfo::hasReplayGainAlbumGain() const
+    {
+        return mInfo.replayGain.albumGain.has_value();
+    }
+
+    QString TrackInfo::replayGainAlbumGain() const
+    {
+        return formatReplayGainDb(mInfo.replayGain.albumGain);
+    }
+
+    bool TrackInfo::hasReplayGainAlbumPeak() const
+    {
+        return mInfo.replayGain.albumPeak.has_value();
+    }
+
+    QString TrackInfo::replayGainAlbumPeak() const
+    {
+        return formatReplayGainPeak(mInfo.replayGain.albumPeak);
     }
 
     bool TrackAudioCodecInfo::isLoaded() const

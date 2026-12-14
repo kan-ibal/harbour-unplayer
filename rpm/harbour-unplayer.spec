@@ -1,6 +1,6 @@
 Name:       harbour-unplayer
-Version:    2.1.2
-Release:    3
+Version:    2.2.0
+Release:    0
 Summary:    Simple music player for Sailfish OS
 Group:      Applications/Music
 License:    GPLv3
@@ -39,9 +39,12 @@ BuildRequires: boost-devel
 %global harbour ON
 #%%global harbour OFF
 
-%global build_directory %{_builddir}/build-%{_target}-%(version | awk '{print $3}')
+%if "%{harbour}" == "ON"
+%global __requires_exclude ^libtag[.]so.*$
+%global __provides_exclude_from ^%{_datadir}/%{name}/lib/.*$
+%endif
 
-%global thirdparty_install_directory %{build_directory}/3rdparty/install
+%global build_directory %{_builddir}/build-%{_target}-%(version | awk '{print $3}')
 
 %define patch_if_needed() \
 %if 0%(patch -p0 -R --dry-run --force --fuzz=2 --input=%{P:%1} > /dev/null 2>&1; echo $?) != 0 \
@@ -62,11 +65,8 @@ end \
 %prep
 %setup -q
 %apply_patches
-mkdir %{build_directory}
 
 %build
-export PKG_CONFIG_PATH=%{thirdparty_install_directory}/lib/pkgconfig
-
 # Enable -O0 for debug builds
 # This also requires disabling _FORTIFY_SOURCE
 %if %{debug}
@@ -74,16 +74,42 @@ export PKG_CONFIG_PATH=%{thirdparty_install_directory}/lib/pkgconfig
     export CXXFLAGS="${CXXFLAGS:-%optflags} -O0 -Wp,-U_FORTIFY_SOURCE"
 %endif
 
-cd %{build_directory}
-%cmake ../%{name}-%{version} \
-    -DHARBOUR=%{harbour} \
-    -DQTMPRIS_STATIC=ON \
-    -DTAGLIB_STATIC=ON
+if [ -f CMakeLists.txt ]; then
+    src_dir="$(pwd)"
+    mkdir -p %{build_directory}
+    cd %{build_directory}
+    %cmake "$src_dir" \
+        -DHARBOUR=%{harbour} \
+        -DQTMPRIS_STATIC=ON \
+        -DTAGLIB_STATIC=ON \
+        -DCMAKE_SKIP_RPATH=OFF \
+        -DCMAKE_SKIP_INSTALL_RPATH=OFF
+else
+    %cmake . \
+        -DHARBOUR=%{harbour} \
+        -DQTMPRIS_STATIC=ON \
+        -DTAGLIB_STATIC=ON \
+        -DCMAKE_SKIP_RPATH=OFF \
+        -DCMAKE_SKIP_INSTALL_RPATH=OFF
+fi
 %make_build
 
 %install
-cd %{build_directory}
+if [ -d %{build_directory} ]; then
+    cd %{build_directory}
+fi
 %make_install
+%if "%{harbour}" == "ON"
+taglib_libdir="$(pkg-config --variable=libdir taglib)"
+if [ -e "${taglib_libdir}/libtag.so.1" ]; then
+    install -Dpm 0755 "${taglib_libdir}/libtag.so.1" "%{buildroot}%{_datadir}/%{name}/lib/libtag.so.1"
+else
+    soname="$(objdump -p "%{buildroot}%{_bindir}/%{name}" | awk '/NEEDED.*libtag\.so/{print $2; exit}')"
+    if [ -n "${soname}" ] && [ -e "${taglib_libdir}/${soname}" ]; then
+        install -Dpm 0755 "${taglib_libdir}/${soname}" "%{buildroot}%{_datadir}/%{name}/lib/${soname}"
+    fi
+fi
+%endif
 desktop-file-validate %{buildroot}/%{_datadir}/applications/%{name}.desktop
 
 %files

@@ -18,6 +18,9 @@
 
 #include "settings.h"
 
+#include <algorithm>
+#include <cmath>
+
 #include <QCoreApplication>
 #include <QSettings>
 #include <QStandardPaths>
@@ -37,6 +40,11 @@ namespace unplayer
         const QLatin1String showVideoFilesKey("showVideoFiles");
         const QLatin1String useAlbumArtistKey("useAlbumArtist");
         const QLatin1String showNowPlayingCodecInfoKey("showNowPlayingCodecInfo");
+        const QLatin1String replayGainEnabledKey("replayGainEnabled");
+        const QLatin1String replayGainModeKey("replayGainMode");
+        const QLatin1String replayGainPreventClippingKey("replayGainPreventClipping");
+        const QLatin1String replayGainPreampKey("replayGainPreamp");
+        const QLatin1String replayGainFallbackGainKey("replayGainFallbackGain");
 
         const QLatin1String artistsSortDescendingKey("artistsSortDescending");
 
@@ -169,6 +177,90 @@ namespace unplayer
         if (show != showNowPlayingCodecInfo()) {
             mSettings->setValue(showNowPlayingCodecInfoKey, show);
             emit showNowPlayingCodecInfoChanged(show);
+        }
+    }
+
+    bool Settings::replayGainEnabled() const
+    {
+        return mSettings->value(replayGainEnabledKey, false).toBool();
+    }
+
+    void Settings::setReplayGainEnabled(bool enabled)
+    {
+        if (enabled != replayGainEnabled()) {
+            mSettings->setValue(replayGainEnabledKey, enabled);
+            emit replayGainEnabledChanged(enabled);
+        }
+    }
+
+    ReplayGainMode::Mode Settings::replayGainMode() const
+    {
+        const int mode = mSettings->value(replayGainModeKey, static_cast<int>(ReplayGainMode::Track)).toInt();
+        return (mode == static_cast<int>(ReplayGainMode::Album)) ? ReplayGainMode::Album : ReplayGainMode::Track;
+    }
+
+    void Settings::setReplayGainMode(ReplayGainMode::Mode mode)
+    {
+        if (mode != replayGainMode()) {
+            mSettings->setValue(replayGainModeKey, static_cast<int>(mode));
+            emit replayGainModeChanged(mode);
+        }
+    }
+
+    bool Settings::replayGainPreventClipping() const
+    {
+        return mSettings->value(replayGainPreventClippingKey, true).toBool();
+    }
+
+    void Settings::setReplayGainPreventClipping(bool preventClipping)
+    {
+        if (preventClipping != replayGainPreventClipping()) {
+            mSettings->setValue(replayGainPreventClippingKey, preventClipping);
+            emit replayGainPreventClippingChanged(preventClipping);
+        }
+    }
+
+    double Settings::replayGainPreamp() const
+    {
+        bool ok = false;
+        const double preamp = mSettings->value(replayGainPreampKey, 0.0).toDouble(&ok);
+        if (!ok || !std::isfinite(preamp)) {
+            return 0.0;
+        }
+        return std::clamp(preamp, -15.0, 6.0);
+    }
+
+    void Settings::setReplayGainPreamp(double preamp)
+    {
+        if (!std::isfinite(preamp)) {
+            return;
+        }
+        preamp = std::clamp(preamp, -15.0, 6.0);
+        if (std::abs(preamp - replayGainPreamp()) > 1e-6) {
+            mSettings->setValue(replayGainPreampKey, preamp);
+            emit replayGainPreampChanged(preamp);
+        }
+    }
+
+    double Settings::replayGainFallbackGain() const
+    {
+        bool ok = false;
+        const double fallbackGain = mSettings->value(replayGainFallbackGainKey, 0.0).toDouble(&ok);
+        if (!ok || !std::isfinite(fallbackGain)) {
+            return 0.0;
+        }
+        return std::clamp(fallbackGain, -15.0, 0.0);
+    }
+
+    void Settings::setReplayGainFallbackGain(double fallbackGain)
+    {
+        if (!std::isfinite(fallbackGain)) {
+            return;
+        }
+        fallbackGain = std::clamp(fallbackGain, -15.0, 0.0);
+        if (std::abs(fallbackGain - replayGainFallbackGain()) > 1e-6) {
+            mSettings->setValue(replayGainFallbackGainKey, fallbackGain);
+            emit replayGainFallbackGainChanged(fallbackGain);
         }
     }
 
