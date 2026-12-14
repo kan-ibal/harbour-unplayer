@@ -50,6 +50,7 @@ namespace unplayer
         Q_PROPERTY(bool restorePlayerState READ restorePlayerState WRITE setRestorePlayerState)
         Q_PROPERTY(bool showVideoFiles READ showVideoFiles WRITE setShowVideoFiles)
         Q_PROPERTY(bool showNowPlayingCodecInfo READ showNowPlayingCodecInfo WRITE setShowNowPlayingCodecInfo NOTIFY showNowPlayingCodecInfoChanged)
+        Q_PROPERTY(bool gaplessPlayback READ gaplessPlayback WRITE setGaplessPlayback NOTIFY gaplessPlaybackChanged)
         Q_PROPERTY(bool replayGainEnabled READ replayGainEnabled WRITE setReplayGainEnabled NOTIFY replayGainEnabledChanged)
         Q_PROPERTY(unplayer::ReplayGainMode::Mode replayGainMode READ replayGainMode WRITE setReplayGainMode NOTIFY replayGainModeChanged)
         Q_PROPERTY(bool replayGainPreventClipping READ replayGainPreventClipping WRITE setReplayGainPreventClipping NOTIFY replayGainPreventClippingChanged)
@@ -86,6 +87,9 @@ namespace unplayer
 
         bool showNowPlayingCodecInfo() const;
         void setShowNowPlayingCodecInfo(bool show);
+
+        bool gaplessPlayback() const;
+        void setGaplessPlayback(bool enabled);
 
         bool replayGainEnabled() const;
         void setReplayGainEnabled(bool enabled);
@@ -148,6 +152,7 @@ namespace unplayer
         QSettings* mSettings;
     signals:
         void showNowPlayingCodecInfoChanged(bool show);
+        void gaplessPlaybackChanged(bool enabled);
         void replayGainEnabledChanged(bool enabled);
         void replayGainModeChanged(unplayer::ReplayGainMode::Mode mode);
         void replayGainPreventClippingChanged(bool preventClipping);

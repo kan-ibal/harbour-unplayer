@@ -19,52 +19,108 @@
 #ifndef UNPLAYER_PLAYER_H
 #define UNPLAYER_PLAYER_H
 
+#include <array>
+#include <cstddef>
 #include <optional>
 
 #include <QMediaPlayer>
+#include <QObject>
+#include <QTimer>
+#include <QUrl>
 
 #include "tagutils.h"
+
+class MprisPlayer;
 
 namespace unplayer
 {
     class Queue;
+    struct QueueTrack;
 
-    class Player final : public QMediaPlayer
+    class Player final : public QObject
     {
         Q_OBJECT
         Q_PROPERTY(bool playing READ isPlaying NOTIFY playingChanged)
         Q_PROPERTY(bool stopAfterEos READ stopAfterEos WRITE setStopAfterEos NOTIFY stopAfterEosChanged)
         Q_PROPERTY(unplayer::Queue* queue READ queue CONSTANT)
+        Q_PROPERTY(qint64 duration READ duration NOTIFY durationChanged)
+        Q_PROPERTY(qint64 position READ position WRITE setPosition NOTIFY positionChanged)
+        Q_PROPERTY(bool seekable READ isSeekable NOTIFY seekableChanged)
     public:
         static Player* instance();
 
         bool isPlaying() const;
+
+        qint64 duration() const;
+        qint64 position() const;
+        void setPosition(qint64 position);
+        bool isSeekable() const;
 
         bool stopAfterEos() const;
         void setStopAfterEos(bool stop);
 
         Queue* queue() const;
 
+        Q_INVOKABLE void play();
+        Q_INVOKABLE void pause();
+        Q_INVOKABLE void stop();
+
         Q_INVOKABLE void saveState() const;
         Q_INVOKABLE void restoreState();
 
     private:
-        Player(QObject* parent);
+        explicit Player(QObject* parent);
+
+        QMediaPlayer* activePlayer() const;
+        QMediaPlayer* standbyPlayer() const;
+
+        void handleStateChanged(size_t playerIndex, QMediaPlayer::State newState);
+        void handleMediaStatusChanged(size_t playerIndex, QMediaPlayer::MediaStatus status);
+        void handleEndOfMedia();
+
+        bool canUsePreloadedTrack(const QUrl& url) const;
+        bool isPreloadedTrackReady(const QUrl& url) const;
+        void switchToPreloadedPlayer(bool retireAsynchronously);
+        void retireOldPlayer();
+        void syncActivePlayerState();
+        void schedulePreloadNextTrack();
+        void preloadNextTrackIfNeeded();
+        void clearPreloadedTrack();
+        void scheduleGaplessHandoff();
+        void onGaplessHandoffTimeout();
+
+        void updateMprisMetadata(const QueueTrack* track);
         void updateReplayGainVolume();
+        void updateStandbyReplayGainVolume();
 
+        std::array<QMediaPlayer*, 2> mPlayers;
+        size_t mActivePlayerIndex;
+        QMediaPlayer* mRetiringPlayer;
         Queue* mQueue;
-        bool mSettingNewTrack;
+        MprisPlayer* mMpris;
+        QTimer mPreloadTimer;
+        QTimer mGaplessHandoffTimer;
+        QTimer mRetireTimer;
 
+        bool mSettingNewTrack;
+        bool mHandlingGaplessTransition;
         bool mRestoringTracks;
 
         bool mStopAfterEos;
         bool mStoppedAfterEos;
 
+        QMediaPlayer::State mReportedState;
+
         std::optional<tagutils::ReplayGainInfo> mCurrentReplayGain;
+        std::optional<tagutils::ReplayGainInfo> mPreloadedReplayGain;
+        QUrl mPreloadedUrl;
 
     signals:
         void playingChanged();
         void stopAfterEosChanged();
+        void durationChanged(qint64 duration);
+        void positionChanged(qint64 position);
+        void seekableChanged(bool seekable);
     };
 }
 

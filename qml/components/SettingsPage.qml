@@ -73,6 +73,13 @@ Page {
             }
 
             TextSwitch {
+                text: qsTranslate("unplayer", "Gapless playback")
+                description: qsTranslate("unplayer", "Preload the next track for seamless transitions between tracks")
+                checked: Unplayer.Settings.gaplessPlayback
+                onCheckedChanged: Unplayer.Settings.gaplessPlayback = checked
+            }
+
+            TextSwitch {
                 id: replayGainSwitch
                 text: qsTranslate("unplayer", "Enable ReplayGain")
                 description: qsTranslate("unplayer", "Normalize playback volume using ReplayGain v2 metadata")

@@ -265,7 +265,8 @@ namespace unplayer
           mCurrentIndex(-1),
           mShuffle(false),
           mRepeatMode(NoRepeat),
-          mAddingTracks(false)
+          mAddingTracks(false),
+          mPreparedNextEosTrack(nullptr)
     {
         QObject::connect(this, &Queue::currentTrackChanged, this, [=] {
             const QueueTrack* track = mTracks.empty() ? nullptr : mTracks[static_cast<size_t>(mCurrentIndex)].get();
@@ -409,10 +410,12 @@ namespace unplayer
     {
         if (shuffle != mShuffle) {
             mShuffle = shuffle;
+            mPreparedNextEosTrack = nullptr;
             emit shuffleChanged();
             if (!mShuffle) {
                 resetNotPlayedTracks();
             }
+            emit nextTrackChanged();
         }
     }
 
@@ -436,7 +439,9 @@ namespace unplayer
         case RepeatOne:
             mRepeatMode = NoRepeat;
         }
+        mPreparedNextEosTrack = nullptr;
         emit repeatModeChanged();
+        emit nextTrackChanged();
     }
 
     void Queue::setRepeatMode(int mode)
@@ -449,7 +454,9 @@ namespace unplayer
             const auto newMode = static_cast<RepeatMode>(mode);
             if (newMode != mRepeatMode) {
                 mRepeatMode = newMode;
+                mPreparedNextEosTrack = nullptr;
                 emit repeatModeChanged();
+                emit nextTrackChanged();
             }
             return;
         }
@@ -616,12 +623,17 @@ namespace unplayer
 
         emit trackAboutToBeRemoved(index);
 
-        erase_one(mNotPlayedTracks, mTracks[static_cast<size_t>(index)].get());
+        const QueueTrack* removedTrack = mTracks[static_cast<size_t>(index)].get();
+        if (mPreparedNextEosTrack == removedTrack) {
+            mPreparedNextEosTrack = nullptr;
+        }
+        erase_one(mNotPlayedTracks, removedTrack);
         mTracks.erase(mTracks.begin() + index);
 
         emit trackRemoved();
 
         if (index == mCurrentIndex) {
+            mPreparedNextEosTrack = nullptr;
             if (mCurrentIndex >= static_cast<int>(mTracks.size())) {
                 setCurrentIndex(static_cast<int>(mTracks.size() - 1));
             } else {
@@ -630,6 +642,7 @@ namespace unplayer
             emit currentTrackChanged();
         } else {
             setCurrentIndex(index_of_i(mTracks, current));
+            emit nextTrackChanged();
         }
     }
 
@@ -640,18 +653,24 @@ namespace unplayer
         std::sort(indexes.begin(), indexes.end(), std::greater<int>());
         for (int index : indexes) {
             emit trackAboutToBeRemoved(index);
-            erase_one(mNotPlayedTracks, mTracks[static_cast<size_t>(index)].get());
+            const QueueTrack* removedTrack = mTracks[static_cast<size_t>(index)].get();
+            if (mPreparedNextEosTrack == removedTrack) {
+                mPreparedNextEosTrack = nullptr;
+            }
+            erase_one(mNotPlayedTracks, removedTrack);
             mTracks.erase(mTracks.begin() + index);
             emit trackRemoved();
         }
 
         if (contains(indexes, mCurrentIndex)) {
+            mPreparedNextEosTrack = nullptr;
             if (mCurrentIndex >= static_cast<int>(mTracks.size())) {
                 setCurrentIndex(static_cast<int>(mTracks.size()) - 1);
             }
             emit currentTrackChanged();
         } else {
             setCurrentIndex(index_of_i(mTracks, current));
+            emit nextTrackChanged();
         }
     }
 
@@ -662,6 +681,7 @@ namespace unplayer
         }
         mTracks.clear();
         mNotPlayedTracks.clear();
+        mPreparedNextEosTrack = nullptr;
         emit cleared();
         setCurrentIndex(-1);
         emit currentTrackChanged();
@@ -669,6 +689,7 @@ namespace unplayer
 
     void Queue::next()
     {
+        mPreparedNextEosTrack = nullptr;
         if (mShuffle) {
             if (mNotPlayedTracks.size() == 1) {
                 resetNotPlayedTracks();
@@ -689,24 +710,42 @@ namespace unplayer
 
     void Queue::nextOnEos()
     {
+        if (mCurrentIndex < 0 || mCurrentIndex >= static_cast<int>(mTracks.size())) {
+            mPreparedNextEosTrack = nullptr;
+            return;
+        }
+
         if (mRepeatMode == RepeatOne) {
+            mPreparedNextEosTrack = nullptr;
             emit currentTrackChanged();
             return;
         }
 
         if (mShuffle) {
+            const QueueTrack* prepared = mPreparedNextEosTrack;
+            mPreparedNextEosTrack = nullptr;
+
             const std::shared_ptr<QueueTrack>& track = mTracks[static_cast<size_t>(mCurrentIndex)];
-            erase_one(mNotPlayedTracks, track.get());
+            if (contains(mNotPlayedTracks, track.get())) {
+                erase_one(mNotPlayedTracks, track.get());
+            }
             if (mNotPlayedTracks.empty()) {
                 if (mRepeatMode == RepeatAll) {
                     resetNotPlayedTracks();
-                    erase_one(mNotPlayedTracks, track.get());
+                    if (mTracks.size() > 1 && contains(mNotPlayedTracks, track.get())) {
+                        erase_one(mNotPlayedTracks, track.get());
+                    }
                 } else {
                     return;
                 }
             }
-            setCurrentIndex(index_of_i(mTracks, mNotPlayedTracks[randomIndex(mNotPlayedTracks.size())]));
+            if (prepared && contains(mNotPlayedTracks, prepared)) {
+                setCurrentIndex(index_of_i(mTracks, prepared));
+            } else {
+                setCurrentIndex(index_of_i(mTracks, mNotPlayedTracks[randomIndex(mNotPlayedTracks.size())]));
+            }
         } else {
+            mPreparedNextEosTrack = nullptr;
             if (mCurrentIndex == static_cast<int>(mTracks.size() - 1)) {
                 if (mRepeatMode == RepeatAll) {
                     setCurrentIndex(0);
@@ -721,12 +760,68 @@ namespace unplayer
         emit currentTrackChanged();
     }
 
+    int Queue::nextTrackIndexForEos()
+    {
+        if (mCurrentIndex < 0 || mCurrentIndex >= static_cast<int>(mTracks.size())) {
+            return -1;
+        }
+
+        if (mRepeatMode == RepeatOne) {
+            return mCurrentIndex;
+        }
+
+        if (mShuffle) {
+            if (mPreparedNextEosTrack && contains(mTracks, mPreparedNextEosTrack)) {
+                return index_of_i(mTracks, mPreparedNextEosTrack);
+            }
+            mPreparedNextEosTrack = nullptr;
+
+            const QueueTrack* current = mTracks[static_cast<size_t>(mCurrentIndex)].get();
+            std::vector<const QueueTrack*> candidates;
+            candidates.reserve(mNotPlayedTracks.size());
+            for (const QueueTrack* track : mNotPlayedTracks) {
+                if (track != current) {
+                    candidates.push_back(track);
+                }
+            }
+
+            if (candidates.empty()) {
+                if (mRepeatMode != RepeatAll) {
+                    return -1;
+                }
+                if (mTracks.size() == 1) {
+                    mPreparedNextEosTrack = current;
+                    return mCurrentIndex;
+                }
+                candidates.reserve(mTracks.size() - 1);
+                for (const auto& track : mTracks) {
+                    if (track.get() != current) {
+                        candidates.push_back(track.get());
+                    }
+                }
+            }
+
+            mPreparedNextEosTrack = candidates[randomIndex(candidates.size())];
+            return index_of_i(mTracks, mPreparedNextEosTrack);
+        }
+
+        if (mCurrentIndex == static_cast<int>(mTracks.size() - 1)) {
+            if (mRepeatMode == RepeatAll) {
+                return 0;
+            }
+            return -1;
+        }
+
+        return mCurrentIndex + 1;
+    }
+
     void Queue::previous()
     {
         if (mShuffle) {
             return;
         }
 
+        mPreparedNextEosTrack = nullptr;
         if (mCurrentIndex == 0) {
             setCurrentIndex(static_cast<int>(mTracks.size()) - 1);
         } else {
@@ -739,6 +834,7 @@ namespace unplayer
     void Queue::setCurrentToFirstIfNeeded()
     {
         if (mCurrentIndex == -1) {
+            mPreparedNextEosTrack = nullptr;
             setCurrentIndex(0);
             emit currentTrackChanged();
         }
@@ -746,6 +842,7 @@ namespace unplayer
 
     void Queue::resetNotPlayedTracks()
     {
+        mPreparedNextEosTrack = nullptr;
         mNotPlayedTracks.clear();
         mNotPlayedTracks.reserve(mTracks.size());
         for (const auto& track : mTracks) {
@@ -799,6 +896,9 @@ namespace unplayer
                 }
             }
             emit currentTrackChanged(set);
+        } else if (mCurrentIndex != -1 && !tracks.empty()) {
+            mPreparedNextEosTrack = nullptr;
+            emit nextTrackChanged();
         }
 
         mAddingTracks = false;

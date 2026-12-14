@@ -61,6 +61,7 @@ namespace unplayer
         const QLatin1String showVideoFilesKey("showVideoFiles");
         const QLatin1String useAlbumArtistKey("useAlbumArtist");
         const QLatin1String showNowPlayingCodecInfoKey("showNowPlayingCodecInfo");
+        const QLatin1String gaplessPlaybackKey("gaplessPlayback");
         const QLatin1String replayGainEnabledKey("replayGainEnabled");
         const QLatin1String replayGainModeKey("replayGainMode");
         const QLatin1String replayGainPreventClippingKey("replayGainPreventClipping");
@@ -207,6 +208,20 @@ namespace unplayer
             mSettings->setValue(showNowPlayingCodecInfoKey, show);
             mSettings->sync();
             emit showNowPlayingCodecInfoChanged(show);
+        }
+    }
+
+    bool Settings::gaplessPlayback() const
+    {
+        return mSettings->value(gaplessPlaybackKey, true).toBool();
+    }
+
+    void Settings::setGaplessPlayback(bool enabled)
+    {
+        if (enabled != gaplessPlayback()) {
+            mSettings->setValue(gaplessPlaybackKey, enabled);
+            mSettings->sync();
+            emit gaplessPlaybackChanged(enabled);
         }
     }
 

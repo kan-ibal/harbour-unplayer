@@ -135,6 +135,7 @@ namespace unplayer
 
         Q_INVOKABLE void next();
         void nextOnEos();
+        int nextTrackIndexForEos();
         Q_INVOKABLE void previous();
 
         Q_INVOKABLE void setCurrentToFirstIfNeeded();
@@ -158,8 +159,10 @@ namespace unplayer
         QByteArray mCurrentEmbeddedMediaArtData;
 
         bool mAddingTracks;
+        const QueueTrack* mPreparedNextEosTrack;
     signals:
         void currentTrackChanged(bool setAsCurrentWasSet = false);
+        void nextTrackChanged();
 
         void mediaArtDataChanged(const QByteArray& mediaArtData);
         void mediaArtChanged();
