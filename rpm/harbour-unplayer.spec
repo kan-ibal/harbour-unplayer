@@ -1,6 +1,6 @@
 Name:       harbour-unplayer
 Version:    2.2.0
-Release:    0
+Release:    1
 Summary:    Simple music player for Sailfish OS
 Group:      Applications/Music
 License:    GPLv3
