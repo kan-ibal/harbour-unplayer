@@ -81,6 +81,11 @@ Page {
                 email: "kan-ibal@users.noreply.github.com"
                 type: "contributor"
             }
+            ListElement {
+                name: "vivia"
+                email: "vivia@users.noreply.github.com"
+                type: "contributor"
+            }
         }
     }
 }

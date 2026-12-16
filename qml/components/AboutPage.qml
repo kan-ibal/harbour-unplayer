@@ -109,7 +109,7 @@ Page {
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: Theme.buttonWidthLarge
                     text: qsTranslate("unplayer", "Source Code")
-                    onClicked: Qt.openUrlExternally("https://github.com/equeim/unplayer")
+                    onClicked: Qt.openUrlExternally("https://github.com/kan-ibal/harbour-unplayer")
                 }
 
                 Button {
