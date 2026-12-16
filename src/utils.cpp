@@ -20,8 +20,13 @@
 
 #include <vector>
 
+#include <pwd.h>
+#include <unistd.h>
+
+#include <QByteArray>
 #include <QCoreApplication>
 #include <QFile>
+#include <QFileInfo>
 #include <QImageReader>
 #include <QItemSelectionModel>
 #include <QLocale>
@@ -181,19 +186,71 @@ namespace unplayer
         return QStandardPaths::writableLocation(QStandardPaths::HomeLocation);
     }
 
+    namespace
+    {
+        QString detectUserName()
+        {
+            const struct passwd* const pw = getpwuid(getuid());
+            if (pw && pw->pw_name && pw->pw_name[0] != '\0') {
+                return QString::fromLocal8Bit(pw->pw_name);
+            }
+            const QByteArray userEnv(qgetenv("USER"));
+            if (!userEnv.isEmpty()) {
+                return QString::fromLocal8Bit(userEnv);
+            }
+            const QByteArray lognameEnv(qgetenv("LOGNAME"));
+            if (!lognameEnv.isEmpty()) {
+                return QString::fromLocal8Bit(lognameEnv);
+            }
+            const QString homeName(QFileInfo(QStandardPaths::writableLocation(QStandardPaths::HomeLocation)).fileName());
+            if (!homeName.isEmpty()) {
+                return homeName;
+            }
+            return QLatin1String("defaultuser");
+        }
+
+        QString unescapeMountPath(QString path)
+        {
+            path.replace(QLatin1String("\\040"), QLatin1String(" "));
+            path.replace(QLatin1String("\\011"), QLatin1String("\t"));
+            path.replace(QLatin1String("\\012"), QLatin1String("\n"));
+            path.replace(QLatin1String("\\134"), QLatin1String("\\"));
+            return path;
+        }
+    }
+
     QString Utils::sdcardPath(bool emptyIfNotMounted)
     {
-        QFile mtab(QLatin1String("/etc/mtab"));
-        if (mtab.open(QIODevice::ReadOnly)) {
-            const QStringList mounts(QString::fromLatin1(mtab.readAll()).split(QLatin1Char('\n')).filter(QLatin1String("/dev/mmcblk1p1")));
-            if (!mounts.isEmpty()) {
-                return mounts.first().split(QLatin1Char(' ')).at(1);
+        const QString mediaRoot(QStringLiteral("/run/media/") + detectUserName());
+        const QString mountPrefix(mediaRoot + QLatin1Char('/'));
+
+        const QLatin1String mountFiles[] = {QLatin1String("/etc/mtab"), QLatin1String("/proc/mounts")};
+        for (const QLatin1String& mountFilePath : mountFiles) {
+            QFile mtab(mountFilePath);
+            if (mtab.open(QIODevice::ReadOnly)) {
+                const QStringList lines(QString::fromUtf8(mtab.readAll()).split(QLatin1Char('\n')));
+                for (const QString& line : lines) {
+                    const QStringList fields(line.split(QLatin1Char(' ')));
+                    if (fields.size() >= 3) {
+                        const QString& fsType = fields.at(2);
+                        if (fsType == QLatin1String("autofs")) {
+                            continue;
+                        }
+                        const QString mountPoint(unescapeMountPath(fields.at(1)));
+                        if ((mountPoint.startsWith(mountPrefix) && mountPoint.size() > mountPrefix.size()) ||
+                                (mountPoint == mediaRoot && fields.at(0).startsWith(QLatin1String("/dev/")))) {
+                            return mountPoint;
+                        }
+                    }
+                }
+                break;
             }
         }
+
         if (emptyIfNotMounted) {
             return QString();
         }
-        return QLatin1String("/media/sdcard");
+        return mediaRoot;
     }
 
     QStringList Utils::imageNameFilters()

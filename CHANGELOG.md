@@ -1,5 +1,8 @@
 # Changelog
-## [2.2.0-0] - 2026-12-14
+## [2.2.1-0] - 2026-12-16
+- change for sdcard detection
+
+## [2.2.0-1] - 2026-12-15
 - support for ReplayGain
 - support for Sailjail
 - support for Gapless playback
