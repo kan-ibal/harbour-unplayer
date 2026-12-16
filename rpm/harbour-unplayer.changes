@@ -1,5 +1,7 @@
 * Wed Dec 16 2026 kan-ibal <kan-ibal@users.noreply.github.com> 2.2.1
 - change for sdcard detection
+- ability to shuffle play directories
+- add Czech translation
 
 * Tue Dec 15 2026 kan-ibal <kan-ibal@users.noreply.github.com> 2.2.0
 - add support for ReplayGain

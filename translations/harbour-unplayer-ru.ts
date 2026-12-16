@@ -173,6 +173,14 @@
         <translation>Заменить очередь</translation>
     </message>
     <message>
+        <source>Play</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shuffle play</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location filename="../qml/components/AlbumPage.qml" line="153"/>
         <location filename="../qml/components/AlbumsSortPage.qml" line="36"/>
         <location filename="../qml/components/AlbumTracksSortPage.qml" line="36"/>

@@ -1,6 +1,9 @@
 # Changelog
 ## [2.2.1-0] - 2026-12-16
 - change for sdcard detection
+- ability to shuffle play directories
+- add Czech translation
+
 
 ## [2.2.0-1] - 2026-12-15
 - support for ReplayGain

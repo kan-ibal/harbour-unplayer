@@ -776,6 +776,14 @@
         <translation>Nahradit frontu</translation>
     </message>
     <message>
+        <source>Play</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shuffle play</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%L1-bit · %2 kHz · %L3 kbit/s · %4</source>
         <translation>%L1 bitů · %2 kHz · %L3 kbit/s · %4</translation>
     </message>

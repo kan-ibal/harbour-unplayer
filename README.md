@@ -14,6 +14,8 @@ git submodule update --init
 ```sh
 cd /path/to/sources
 sfdk config target=<target name, e.g.SailfishOS-4.6.0.13-aarch64> && sfdk -p -d build ./
+or
+sfdk config target=<target name, e.g.SailfishOS-4.6.0.13-aarch64> && sfdk build ./
 ```
 5. Built RPMs will be in the `RPMS` directory.
 
