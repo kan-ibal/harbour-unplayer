@@ -836,6 +836,10 @@
         <translation>Spår</translation>
     </message>
     <message>
+        <source>Album</source>
+        <translation>Album</translation>
+    </message>
+    <message>
         <source>Prevent clipping</source>
         <translation>Förhindra klippning</translation>
     </message>

@@ -831,5 +831,53 @@
         <source>%1 Hz</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Gapless playback</source>
+        <translation>Odtwarzanie bez przerw</translation>
+    </message>
+    <message>
+        <source>Preload the next track for seamless transitions between tracks</source>
+        <translation>Wczytaj następny utwór aby zapewnić niesłyszalne przejście pomiędzy uwtorami</translation>
+    </message>
+    <message>
+        <source>Enable ReplayGain</source>
+        <translation>Aktywuj ReplayGain</translation>
+    </message>
+    <message>
+        <source>Normalize playback volume using ReplayGain v2 metadata</source>
+        <translation>Wyrównaj głośnośc odtwarzania przy pomocy danych ReplayGain v2</translation>
+    </message>
+    <message>
+        <source>Select files and directories</source>
+        <translation>Wybierz pliki i foldery</translation>
+    </message>
+    <message>
+        <source>ReplayGain mode</source>
+        <translation>Tryb ReplayGain</translation>
+    </message>
+    <message>
+        <source>Track</source>
+        <translation>Utwór</translation>
+    </message>
+    <message>
+        <source>Album</source>
+        <translation>Album</translation>
+    </message>
+    <message>
+        <source>Prevent clipping</source>
+        <translation>Chroń przez zniekształceniami</translation>
+    </message>
+    <message>
+        <source>Limit gain using peak amplitude metadata</source>
+        <translation>Ogranicz wzmocnienie używając danych maks. amplitudy</translation>
+    </message>
+    <message>
+        <source>Pre-amp</source>
+        <translation>Wstępne wzmocnienie</translation>
+    </message>
+    <message>
+        <source>Fallback gain (without ReplayGain)</source>
+        <translation>Wzmocnienie domyślne (bez ReplayGain)</translation>
+    </message>
 </context>
 </TS>

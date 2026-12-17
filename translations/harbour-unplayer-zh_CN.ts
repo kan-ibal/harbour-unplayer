@@ -783,5 +783,53 @@
         <source>%1 Hz</source>
         <translation>%1 Hz</translation>
     </message>
+    <message>
+        <source>Gapless playback</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Preload the next track for seamless transitions between tracks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Enable ReplayGain</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Normalize playback volume using ReplayGain v2 metadata</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select files and directories</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>ReplayGain mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Track</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Album</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Prevent clipping</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Limit gain using peak amplitude metadata</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pre-amp</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fallback gain (without ReplayGain)</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 </TS>
