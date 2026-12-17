@@ -753,11 +753,11 @@
     </message>
     <message>
         <source>Play</source>
-        <translation type="unfinished"></translation>
+        <translation>Spela upp</translation>
     </message>
     <message>
         <source>Shuffle play</source>
-        <translation type="unfinished"></translation>
+        <translation>Blandad uppspelning</translation>
     </message>
     <message>
         <source>%L1-bit · %2 kHz · %L3 kbit/s · %4</source>
@@ -806,6 +806,50 @@
     <message>
         <source>%1 Hz</source>
         <translation>%1 Hz</translation>
+    </message>
+    <message>
+        <source>Gapless playback</source>
+        <translation>Avbrottslös uppspelning</translation>
+    </message>
+    <message>
+        <source>Preload the next track for seamless transitions between tracks</source>
+        <translation>Förinläs nästa spår för sömlösa övergångar mellan spåren</translation>
+    </message>
+    <message>
+        <source>Enable ReplayGain</source>
+        <translation>Aktivera ReplayGain</translation>
+    </message>
+    <message>
+        <source>Normalize playback volume using ReplayGain v2 metadata</source>
+        <translation>Normalisera uppspelningsvolymen med hjälp av ReplayGain v2 metadata</translation>
+    </message>
+    <message>
+        <source>Select files and directories</source>
+        <translation>Välj filer och mappar</translation>
+    </message>
+    <message>
+        <source>ReplayGain mode</source>
+        <translation>ReplayGain-läge</translation>
+    </message>
+    <message>
+        <source>Track</source>
+        <translation>Spår</translation>
+    </message>
+    <message>
+        <source>Prevent clipping</source>
+        <translation>Förhindra klippning</translation>
+    </message>
+    <message>
+        <source>Limit gain using peak amplitude metadata</source>
+        <translation>Begränsa förstärkningen med hjälp av metadata om toppamplitud</translation>
+    </message>
+    <message>
+        <source>Pre-amp</source>
+        <translation>Pre-amp</translation>
+    </message>
+    <message>
+        <source>Fallback gain (without ReplayGain)</source>
+        <translation>Fallback-förstärkning (utan ReplayGain)</translation>
     </message>
 </context>
 </TS>
