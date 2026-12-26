@@ -860,8 +860,8 @@
         <translation>~/Music</translation>
     </message>
     <message>
-        <source>sdcard/Music</source>
-        <translation>sdcard/Music</translation>
+        <source>SDCARD/Music</source>
+        <translation>SDCARD/Music</translation>
     </message>
     <message>
         <source>Playlists directory</source>
@@ -872,8 +872,8 @@
         <translation>~/Music/playlists</translation>
     </message>
     <message>
-        <source>sdcard/Music/playlists</source>
-        <translation>sdcard/Music/playlists</translation>
+        <source>SDCARD/Music/playlists</source>
+        <translation>SDCARD/Music/playlists</translation>
     </message>
     <message>
         <source>Audio backend</source>
@@ -1044,6 +1044,10 @@
             <numerusform>Removing %n item</numerusform>
             <numerusform>Removing %n items</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>No sdcard is mounted</source>
+        <translation>No sdcard is mounted</translation>
     </message>
 </context>
 </TS>

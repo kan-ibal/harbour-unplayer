@@ -31,6 +31,7 @@
 #include <QImageReader>
 #include <QItemSelectionModel>
 #include <QLocale>
+#include <QProcess>
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <qqml.h>
@@ -233,34 +234,99 @@ namespace unplayer
             path.replace(QLatin1String("\\134"), QLatin1String("\\"));
             return path;
         }
+        bool isVirtualFsType(const QString& fsType)
+        {
+            return fsType == QLatin1String("autofs")
+                    || fsType == QLatin1String("tmpfs")
+                    || fsType == QLatin1String("devtmpfs")
+                    || fsType == QLatin1String("ramfs")
+                    || fsType == QLatin1String("proc")
+                    || fsType == QLatin1String("sysfs");
+        }
+
+        bool isSdcardMountPoint(const QString& rawMountPoint, const QString& mountPrefix, const QString& fsType)
+        {
+            if (isVirtualFsType(fsType)) {
+                return false;
+            }
+            const QString mountPoint(QDir::cleanPath(rawMountPoint));
+            if (!mountPoint.startsWith(mountPrefix)) {
+                return false;
+            }
+            const QString uuid(mountPoint.mid(mountPrefix.size()));
+            return !uuid.isEmpty()
+                    && uuid != QLatin1String(".")
+                    && uuid != QLatin1String("..")
+                    && !uuid.contains(QLatin1Char('/'));
+        }
+
+        QString findMountedSdcardPath(const QString& mediaRoot)
+        {
+            const QString mountPrefix(mediaRoot + QLatin1Char('/'));
+            bool openedAnyFile = false;
+
+            const QLatin1String mountFiles[] = {QLatin1String("/proc/mounts"), QLatin1String("/etc/mtab")};
+            for (const QLatin1String& mountFilePath : mountFiles) {
+                QFile mountFile(mountFilePath);
+                if (mountFile.open(QIODevice::ReadOnly)) {
+                    openedAnyFile = true;
+                    const QStringList lines(QString::fromUtf8(mountFile.readAll()).split(QLatin1Char('\n')));
+                    for (const QString& line : lines) {
+                        const QStringList fields(line.split(QLatin1Char(' ')));
+                        if (fields.size() >= 3) {
+                            const QString mountPoint(unescapeMountPath(fields.at(1)));
+                            const QString& fsType = fields.at(2);
+                            if (isSdcardMountPoint(mountPoint, mountPrefix, fsType)) {
+                                return QDir::cleanPath(mountPoint);
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (!openedAnyFile) {
+                QProcess mountProcess;
+                mountProcess.start(QStringLiteral("mount"), QStringList());
+                if (mountProcess.waitForFinished(1500)
+                        && mountProcess.exitStatus() == QProcess::NormalExit
+                        && mountProcess.exitCode() == 0) {
+                    const QStringList lines(QString::fromLocal8Bit(mountProcess.readAllStandardOutput()).split(QLatin1Char('\n')));
+                    for (const QString& line : lines) {
+                        const int onIndex = line.indexOf(QLatin1String(" on "));
+                        if (onIndex < 0) {
+                            continue;
+                        }
+                        const int typeIndex = line.lastIndexOf(QLatin1String(" type "));
+                        if (typeIndex <= onIndex + 4) {
+                            continue;
+                        }
+                        const QString mountPoint(line.mid(onIndex + 4, typeIndex - (onIndex + 4)));
+                        const int optionsIndex = line.indexOf(QLatin1Char(' '), typeIndex + 6);
+                        const QString fsType((optionsIndex > typeIndex + 6)
+                                             ? line.mid(typeIndex + 6, optionsIndex - (typeIndex + 6))
+                                             : line.mid(typeIndex + 6).trimmed());
+                        if (isSdcardMountPoint(mountPoint, mountPrefix, fsType)) {
+                            return QDir::cleanPath(mountPoint);
+                        }
+                    }
+                }
+            }
+
+            return QString();
+        }
+    }
+
+    bool Utils::isSdcardMounted()
+    {
+        return !sdcardPath(true).isEmpty();
     }
 
     QString Utils::sdcardPath(bool emptyIfNotMounted)
     {
         const QString mediaRoot(QStringLiteral("/run/media/") + detectUserName());
-        const QString mountPrefix(mediaRoot + QLatin1Char('/'));
-
-        const QLatin1String mountFiles[] = {QLatin1String("/etc/mtab"), QLatin1String("/proc/mounts")};
-        for (const QLatin1String& mountFilePath : mountFiles) {
-            QFile mtab(mountFilePath);
-            if (mtab.open(QIODevice::ReadOnly)) {
-                const QStringList lines(QString::fromUtf8(mtab.readAll()).split(QLatin1Char('\n')));
-                for (const QString& line : lines) {
-                    const QStringList fields(line.split(QLatin1Char(' ')));
-                    if (fields.size() >= 3) {
-                        const QString& fsType = fields.at(2);
-                        if (fsType == QLatin1String("autofs")) {
-                            continue;
-                        }
-                        const QString mountPoint(unescapeMountPath(fields.at(1)));
-                        if ((mountPoint.startsWith(mountPrefix) && mountPoint.size() > mountPrefix.size()) ||
-                                (mountPoint == mediaRoot && fields.at(0).startsWith(QLatin1String("/dev/")))) {
-                            return mountPoint;
-                        }
-                    }
-                }
-                break;
-            }
+        const QString mountedPath(findMountedSdcardPath(mediaRoot));
+        if (!mountedPath.isEmpty()) {
+            return mountedPath;
         }
 
         if (emptyIfNotMounted) {
@@ -271,7 +337,11 @@ namespace unplayer
 
     QString Utils::sdcardMusicDirectory()
     {
-        return QDir::cleanPath(sdcardPath(false) + QStringLiteral("/Music"));
+        const QString path(sdcardPath(true));
+        if (path.isEmpty()) {
+            return QString();
+        }
+        return QDir::cleanPath(path + QStringLiteral("/Music"));
     }
 
     QStringList Utils::imageNameFilters()

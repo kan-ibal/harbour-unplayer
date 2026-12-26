@@ -892,7 +892,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>sdcard/Music</source>
+        <source>SDCARD/Music</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -904,7 +904,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>sdcard/Music/playlists</source>
+        <source>SDCARD/Music/playlists</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1076,6 +1076,10 @@
             <numerusform></numerusform>
             <numerusform></numerusform>
         </translation>
+    </message>
+    <message>
+        <source>No sdcard is mounted</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 </TS>

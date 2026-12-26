@@ -66,7 +66,11 @@ namespace unplayer
 
         QString playlistsDirectoryForLocation(MediaLocation::Location location)
         {
-            return QDir::cleanPath(libraryDirectoryForLocation(location) + QStringLiteral("/playlists"));
+            const QString libraryDir(libraryDirectoryForLocation(location));
+            if (libraryDir.isEmpty()) {
+                return QString();
+            }
+            return QDir::cleanPath(libraryDir + QStringLiteral("/playlists"));
         }
 
         MediaLocation::Location locationFromPath(const QString& path)
@@ -142,8 +146,15 @@ namespace unplayer
 
     void Settings::setLibraryDirectoryLocation(MediaLocation::Location location)
     {
+        if (location == MediaLocation::SdCard && !Utils::isSdcardMounted()) {
+            qWarning() << "Cannot set library directory to SD card: no sdcard is mounted";
+            return;
+        }
         if (location != libraryDirectoryLocation()) {
             const QString newLibraryDirectory(libraryDirectoryForLocation(location));
+            if (newLibraryDirectory.isEmpty()) {
+                return;
+            }
             mSettings->setValue(libraryDirectoryLocationKey, static_cast<int>(location));
             mSettings->setValue(libraryDirectoriesKey, QStringList{newLibraryDirectory});
             mSettings->setValue(defaultDirectoryKey, newLibraryDirectory);
@@ -166,7 +177,15 @@ namespace unplayer
 
     void Settings::setPlaylistsDirectoryLocation(MediaLocation::Location location)
     {
+        if (location == MediaLocation::SdCard && !Utils::isSdcardMounted()) {
+            qWarning() << "Cannot set playlists directory to SD card: no sdcard is mounted";
+            return;
+        }
         if (location != playlistsDirectoryLocation()) {
+            const QString newPlaylistsDirectory(playlistsDirectoryForLocation(location));
+            if (newPlaylistsDirectory.isEmpty()) {
+                return;
+            }
             mSettings->setValue(playlistsDirectoryLocationKey, static_cast<int>(location));
             mSettings->sync();
             emit playlistsDirectoryLocationChanged(location);
@@ -180,7 +199,11 @@ namespace unplayer
 
     QStringList Settings::libraryDirectories() const
     {
-        return QStringList{libraryDirectory()};
+        const QString dir(libraryDirectory());
+        if (dir.isEmpty()) {
+            return QStringList();
+        }
+        return QStringList{dir};
     }
 
     void Settings::setLibraryDirectories(const QStringList& directories)
@@ -577,6 +600,9 @@ namespace unplayer
             const QStringList existing(mSettings->value(libraryDirectoriesKey).toStringList());
             if (!existing.isEmpty()) {
                 initialLocation = locationFromPath(existing.first());
+            }
+            if (initialLocation == MediaLocation::SdCard && !Utils::isSdcardMounted()) {
+                initialLocation = MediaLocation::Internal;
             }
             mSettings->setValue(libraryDirectoryLocationKey, static_cast<int>(initialLocation));
             mSettings->setValue(libraryDirectoriesKey, QStringList{libraryDirectoryForLocation(initialLocation)});

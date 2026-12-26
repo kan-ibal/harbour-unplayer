@@ -892,8 +892,8 @@
         <translation>~/Music</translation>
     </message>
     <message>
-        <source>sdcard/Music</source>
-        <translation>sdcard/Music</translation>
+        <source>SDCARD/Music</source>
+        <translation>SDCARD/Music</translation>
     </message>
     <message>
         <source>Playlists directory</source>
@@ -904,8 +904,8 @@
         <translation>~/Music/playlists</translation>
     </message>
     <message>
-        <source>sdcard/Music/playlists</source>
-        <translation>sdcard/Music/playlists</translation>
+        <source>SDCARD/Music/playlists</source>
+        <translation>SDCARD/Music/playlists</translation>
     </message>
     <message>
         <source>Audio backend</source>
@@ -1063,7 +1063,7 @@
     </message>
     <message numerus="yes">
         <source>%n item(s) selected</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>%n element wybrane</numerusform>
             <numerusform>%n elementy wybrane</numerusform>
             <numerusform>%n elementów wybranych</numerusform>
@@ -1071,11 +1071,15 @@
     </message>
     <message numerus="yes">
         <source>Removing %n item(s)</source>
-        <translation type="unfinished">
+        <translation>
             <numerusform>Usuwanie %n elementu</numerusform>
             <numerusform>Usuwanie %n elementów</numerusform>
             <numerusform>Usuwanie %n elementów</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>No sdcard is mounted</source>
+        <translation>Brak karty SD</translation>
     </message>
 </context>
 </TS>

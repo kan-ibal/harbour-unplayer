@@ -46,6 +46,7 @@ namespace unplayer
          */
         Q_INVOKABLE static void disableSilicaFlickableBounceEffect(QObject* silicaFlickable);
 
+        Q_INVOKABLE static bool isSdcardMounted();
         static QString homeDirectory();
         static QString homeMusicDirectory();
         static QString sdcardPath(bool emptyIfNotMounted = false);

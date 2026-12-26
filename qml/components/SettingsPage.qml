@@ -23,6 +23,8 @@ import harbour.unplayer 0.1 as Unplayer
 
 Page {
     property bool libraryChanged
+    property string libraryDirectoryError
+    property string playlistsDirectoryError
 
     Component.onDestruction: {
         if (libraryChanged) {
@@ -290,24 +292,52 @@ Page {
             }
 
             ComboBox {
+                id: libraryDirectoryComboBox
+                property bool initializing: true
+                property bool reverting: false
+
                 label: qsTranslate("unplayer", "Library directory")
-                description: Unplayer.Settings.libraryDirectory
+                description: Unplayer.Settings.libraryDirectory.length > 0
+                             ? Unplayer.Settings.libraryDirectory
+                             : qsTranslate("unplayer", "No sdcard is mounted")
+                onCurrentIndexChanged: {
+                    if (initializing || reverting) {
+                        return
+                    }
+                    if (currentIndex === 1) {
+                        if (!Unplayer.Utils.isSdcardMounted()) {
+                            libraryDirectoryError = qsTranslate("unplayer", "No sdcard is mounted")
+                            reverting = true
+                            currentIndex = (Unplayer.Settings.libraryDirectoryLocation === Unplayer.MediaLocation.SdCard) ? 1 : 0
+                            reverting = false
+                            return
+                        }
+                        libraryDirectoryError = ""
+                        if (Unplayer.Settings.libraryDirectoryLocation !== Unplayer.MediaLocation.SdCard) {
+                            Unplayer.Settings.libraryDirectoryLocation = Unplayer.MediaLocation.SdCard
+                            libraryChanged = true
+                        }
+                    } else if (currentIndex === 0) {
+                        libraryDirectoryError = ""
+                        if (Unplayer.Settings.libraryDirectoryLocation !== Unplayer.MediaLocation.Internal) {
+                            Unplayer.Settings.libraryDirectoryLocation = Unplayer.MediaLocation.Internal
+                            libraryChanged = true
+                        }
+                    }
+                }
                 menu: ContextMenu {
                     MenuItem {
                         text: qsTranslate("unplayer", "~/Music")
-                        onClicked: {
-                            if (Unplayer.Settings.libraryDirectoryLocation !== Unplayer.MediaLocation.Internal) {
-                                Unplayer.Settings.libraryDirectoryLocation = Unplayer.MediaLocation.Internal
-                                libraryChanged = true
-                            }
-                        }
+                        onClicked: libraryDirectoryError = ""
                     }
                     MenuItem {
-                        text: qsTranslate("unplayer", "sdcard/Music")
+                        text: qsTranslate("unplayer", "SDCARD/Music")
                         onClicked: {
-                            if (Unplayer.Settings.libraryDirectoryLocation !== Unplayer.MediaLocation.SdCard) {
-                                Unplayer.Settings.libraryDirectoryLocation = Unplayer.MediaLocation.SdCard
-                                libraryChanged = true
+                            if (!Unplayer.Utils.isSdcardMounted()) {
+                                libraryDirectoryError = qsTranslate("unplayer", "No sdcard is mounted")
+                                libraryDirectoryComboBox.reverting = true
+                                libraryDirectoryComboBox.currentIndex = (Unplayer.Settings.libraryDirectoryLocation === Unplayer.MediaLocation.SdCard) ? 1 : 0
+                                libraryDirectoryComboBox.reverting = false
                             }
                         }
                     }
@@ -316,27 +346,81 @@ Page {
                     if (Unplayer.Settings.libraryDirectoryLocation === Unplayer.MediaLocation.SdCard) {
                         currentIndex = 1
                     }
+                    initializing = false
                 }
             }
 
+            Label {
+                x: Theme.horizontalPageMargin
+                width: parent.width - Theme.horizontalPageMargin * 2
+                wrapMode: Text.Wrap
+                font.pixelSize: Theme.fontSizeExtraSmall
+                color: Theme.errorColor
+                visible: libraryDirectoryError.length > 0
+                text: libraryDirectoryError
+            }
+
             ComboBox {
+                id: playlistsDirectoryComboBox
+                property bool initializing: true
+                property bool reverting: false
+
                 label: qsTranslate("unplayer", "Playlists directory")
-                description: Unplayer.Settings.playlistsDirectory
+                description: Unplayer.Settings.playlistsDirectory.length > 0
+                             ? Unplayer.Settings.playlistsDirectory
+                             : qsTranslate("unplayer", "No sdcard is mounted")
+                onCurrentIndexChanged: {
+                    if (initializing || reverting) {
+                        return
+                    }
+                    if (currentIndex === 1) {
+                        if (!Unplayer.Utils.isSdcardMounted()) {
+                            playlistsDirectoryError = qsTranslate("unplayer", "No sdcard is mounted")
+                            reverting = true
+                            currentIndex = (Unplayer.Settings.playlistsDirectoryLocation === Unplayer.MediaLocation.SdCard) ? 1 : 0
+                            reverting = false
+                            return
+                        }
+                        playlistsDirectoryError = ""
+                        Unplayer.Settings.playlistsDirectoryLocation = Unplayer.MediaLocation.SdCard
+                    } else if (currentIndex === 0) {
+                        playlistsDirectoryError = ""
+                        Unplayer.Settings.playlistsDirectoryLocation = Unplayer.MediaLocation.Internal
+                    }
+                }
                 menu: ContextMenu {
                     MenuItem {
                         text: qsTranslate("unplayer", "~/Music/playlists")
-                        onClicked: Unplayer.Settings.playlistsDirectoryLocation = Unplayer.MediaLocation.Internal
+                        onClicked: playlistsDirectoryError = ""
                     }
                     MenuItem {
-                        text: qsTranslate("unplayer", "sdcard/Music/playlists")
-                        onClicked: Unplayer.Settings.playlistsDirectoryLocation = Unplayer.MediaLocation.SdCard
+                        text: qsTranslate("unplayer", "SDCARD/Music/playlists")
+                        onClicked: {
+                            if (!Unplayer.Utils.isSdcardMounted()) {
+                                playlistsDirectoryError = qsTranslate("unplayer", "No sdcard is mounted")
+                                playlistsDirectoryComboBox.reverting = true
+                                playlistsDirectoryComboBox.currentIndex = (Unplayer.Settings.playlistsDirectoryLocation === Unplayer.MediaLocation.SdCard) ? 1 : 0
+                                playlistsDirectoryComboBox.reverting = false
+                            }
+                        }
                     }
                 }
                 Component.onCompleted: {
                     if (Unplayer.Settings.playlistsDirectoryLocation === Unplayer.MediaLocation.SdCard) {
                         currentIndex = 1
                     }
+                    initializing = false
                 }
+            }
+
+            Label {
+                x: Theme.horizontalPageMargin
+                width: parent.width - Theme.horizontalPageMargin * 2
+                wrapMode: Text.Wrap
+                font.pixelSize: Theme.fontSizeExtraSmall
+                color: Theme.errorColor
+                visible: playlistsDirectoryError.length > 0
+                text: playlistsDirectoryError
             }
 
             BackgroundItem {
