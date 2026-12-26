@@ -1,5 +1,5 @@
 # Changelog
-## [2.3.0-1] - 2026-12-26
+## [2.3.0-2] - 2026-12-26
 - ffmpeg alternative player backend
 - fix for missing sdcard
 - mpris support small fixes

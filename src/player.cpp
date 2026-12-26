@@ -1175,8 +1175,7 @@ namespace unplayer
             mMpris->setCanSeek(isSeekable());
 
             QVariantMap metadata;
-            metadata.insert(Mpris::metadataToString(Mpris::TrackId),
-                            QVariant::fromValue(QDBusObjectPath(track->getTrackId())));
+            metadata.insert(Mpris::metadataToString(Mpris::TrackId), track->getTrackId());
             if (!track->title.isEmpty()) {
                 metadata.insert(Mpris::metadataToString(Mpris::Title), track->title);
             }
