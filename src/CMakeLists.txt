@@ -6,6 +6,7 @@ find_package(Qt5Core 5.6 REQUIRED CONFIG)
 find_package(Qt5Concurrent CONFIG REQUIRED)
 find_package(Qt5DBus CONFIG REQUIRED)
 find_package(Qt5Multimedia)
+find_package(Qt5Network CONFIG REQUIRED)
 find_package(Qt5Quick CONFIG REQUIRED)
 find_package(Qt5Sql CONFIG REQUIRED)
 
@@ -24,6 +25,8 @@ if (TAGLIB_STATIC)
 else()
     set(taglib_ldflags ${TAGLIB_LDFLAGS})
 endif()
+
+pkg_check_modules(ZLIB REQUIRED zlib)
 
 set_source_files_properties(org.freedesktop.Application.xml org.equeim.unplayer.xml PROPERTIES NO_NAMESPACE ON)
 qt5_add_dbus_interface(dbus_generated org.freedesktop.Application.xml org_freedesktop_application_interface)
@@ -44,6 +47,8 @@ add_executable("${PROJECT_NAME}"
     directorycontentmodel.cpp
     directorycontentproxymodel.cpp
     directorytracksmodel.cpp
+    ffmpegmanager.cpp
+    ffmpegplayer.cpp
     fileutils.cpp
     filterproxymodel.cpp
     genresmodel.cpp
@@ -80,15 +85,21 @@ target_link_libraries("${PROJECT_NAME}"
     Qt5::Concurrent
     Qt5::DBus
     Qt5::Multimedia
+    Qt5::Network
     Qt5::Quick
     Qt5::Sql
     ${qtmpris_ldflags}
     ${taglib_ldflags}
+    ${ZLIB_LDFLAGS}
 )
 
 target_include_directories("${PROJECT_NAME}" PRIVATE
-    ${QTMPRIS_INCLUDE_DIRS}
     ${TAGLIB_INCLUDE_DIRS}
+    ${ZLIB_INCLUDE_DIRS}
+)
+
+target_include_directories("${PROJECT_NAME}" SYSTEM PRIVATE
+    ${QTMPRIS_INCLUDE_DIRS}
     ${PROJECT_SOURCE_DIR}/3rdparty/cxxopts/include
 )
 

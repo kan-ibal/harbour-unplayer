@@ -33,6 +33,8 @@
 #include <notification.h>
 #endif
 
+#include "ffmpegmanager.h"
+#include "ffmpegplayer.h"
 #include "fileutils.h"
 #include "queue.h"
 #include "settings.h"
@@ -41,7 +43,8 @@ namespace unplayer
 {
     namespace
     {
-        constexpr qint64 gaplessLookaheadMs = 1000;
+        constexpr qint64 gaplessLookaheadMs = 250;
+        constexpr int gaplessRetireTimeoutMs = 400;
 
         Mpris::LoopStatus loopStatus(Queue::RepeatMode mode) {
             switch (mode) {
@@ -69,11 +72,11 @@ namespace unplayer
             }
         }
 
-        int computeReplayGainVolume(const std::optional<tagutils::ReplayGainInfo>& replayGain, bool logDetails)
+        double computeReplayGainLinear(const std::optional<tagutils::ReplayGainInfo>& replayGain, bool logDetails)
         {
             const auto settings = Settings::instance();
             if (!settings->replayGainEnabled()) {
-                return 100;
+                return 1.0;
             }
 
             std::optional<double> gainDb;
@@ -110,15 +113,34 @@ namespace unplayer
                 }
             }
 
-            const int targetVolume = std::clamp(static_cast<int>(std::lround(linearGain * 100.0)), 0, 100);
             if (logDetails) {
-                qInfo("ReplayGain: gain = %s dB, peak = %s, total = %.2f dB, volume = %d%%",
+                qInfo("ReplayGain: gain = %s dB, peak = %s, total = %.2f dB, linear = %.4f",
                       gainDb ? QByteArray::number(*gainDb, 'f', 2).constData() : "none",
                       peak ? QByteArray::number(*peak, 'f', 6).constData() : "none",
                       totalGainDb,
-                      targetVolume);
+                      linearGain);
             }
-            return targetVolume;
+            return std::clamp(linearGain, 0.0, 2.0);
+        }
+
+        int computeReplayGainVolume(const std::optional<tagutils::ReplayGainInfo>& replayGain, bool logDetails)
+        {
+            const double linearGain = computeReplayGainLinear(replayGain, logDetails);
+            return std::clamp(static_cast<int>(std::lround(linearGain * 100.0)), 0, 100);
+        }
+
+        std::optional<tagutils::ReplayGainInfo> loadReplayGainInfo(const QUrl& url)
+        {
+            if (url.isLocalFile()) {
+                const QString filePath(url.path());
+                return tagutils::getTrackReplayGainInfo(filePath, fileutils::extensionFromSuffix(QFileInfo(filePath).suffix()));
+            }
+            return std::nullopt;
+        }
+
+        qint64 trackDurationMs(const QueueTrack* track)
+        {
+            return (track && track->duration > 0) ? (static_cast<qint64>(track->duration) * 1000LL) : 0;
         }
 
 #ifdef UNPLAYER_SAILFISHOS
@@ -136,6 +158,15 @@ namespace unplayer
             notification.setPreviewBody(errorString);
             notification.publish();
         }
+
+        void showFFmpegErrorNotification(const QString& errorString)
+        {
+            Notification notification;
+            notification.setIsTransient(true);
+            notification.setPreviewSummary(qApp->translate("unplayer", "Error playing file"));
+            notification.setPreviewBody(errorString);
+            notification.publish();
+        }
 #endif
     }
 
@@ -147,21 +178,27 @@ namespace unplayer
 
     bool Player::isPlaying() const
     {
-        return (activePlayer()->state() == QMediaPlayer::PlayingState);
+        return usingFFmpeg()
+                ? (mFFmpegPlayer->state() == QMediaPlayer::PlayingState)
+                : (activePlayer()->state() == QMediaPlayer::PlayingState);
     }
 
     qint64 Player::duration() const
     {
-        return activePlayer()->duration();
+        return usingFFmpeg() ? mFFmpegPlayer->duration() : activePlayer()->duration();
     }
 
     qint64 Player::position() const
     {
-        return activePlayer()->position();
+        return usingFFmpeg() ? mFFmpegPlayer->position() : activePlayer()->position();
     }
 
     void Player::setPosition(qint64 position)
     {
+        if (usingFFmpeg()) {
+            mFFmpegPlayer->setPosition(position);
+            return;
+        }
         mGaplessHandoffTimer.stop();
         activePlayer()->setPosition(position);
         scheduleGaplessHandoff();
@@ -169,7 +206,7 @@ namespace unplayer
 
     bool Player::isSeekable() const
     {
-        return activePlayer()->isSeekable();
+        return usingFFmpeg() ? mFFmpegPlayer->isSeekable() : activePlayer()->isSeekable();
     }
 
     bool Player::stopAfterEos() const
@@ -199,11 +236,19 @@ namespace unplayer
 
     void Player::play()
     {
-        activePlayer()->play();
+        if (usingFFmpeg()) {
+            mFFmpegPlayer->play();
+        } else {
+            activePlayer()->play();
+        }
     }
 
     void Player::pause()
     {
+        if (usingFFmpeg()) {
+            mFFmpegPlayer->pause();
+            return;
+        }
         mGaplessHandoffTimer.stop();
         activePlayer()->pause();
     }
@@ -213,7 +258,11 @@ namespace unplayer
         mGaplessHandoffTimer.stop();
         retireOldPlayer();
         clearPreloadedTrack();
-        activePlayer()->stop();
+        if (usingFFmpeg()) {
+            mFFmpegPlayer->stop();
+        } else {
+            activePlayer()->stop();
+        }
     }
 
     void Player::saveState() const
@@ -248,8 +297,10 @@ namespace unplayer
           mPlayers{new QMediaPlayer(this), new QMediaPlayer(this)},
           mActivePlayerIndex(0),
           mRetiringPlayer(nullptr),
+          mFFmpegPlayer(new FFmpegPlayer(this)),
           mQueue(new Queue(this)),
           mMpris(new MprisPlayer(this)),
+          mUseFFmpeg(Settings::instance()->audioBackend() == AudioBackend::FFmpeg),
           mSettingNewTrack(false),
           mHandlingGaplessTransition(false),
           mRestoringTracks(false),
@@ -257,6 +308,7 @@ namespace unplayer
           mStoppedAfterEos(false),
           mReportedState(QMediaPlayer::StoppedState)
     {
+        fileutils::setFFmpegSupport(mUseFFmpeg, FFmpegManager::instance()->executablePath());
         mPreloadTimer.setSingleShot(true);
         mPreloadTimer.setInterval(100);
         QObject::connect(&mPreloadTimer, &QTimer::timeout, this, &Player::preloadNextTrackIfNeeded);
@@ -266,7 +318,7 @@ namespace unplayer
         QObject::connect(&mGaplessHandoffTimer, &QTimer::timeout, this, &Player::onGaplessHandoffTimeout);
 
         mRetireTimer.setSingleShot(true);
-        mRetireTimer.setInterval(250);
+        mRetireTimer.setInterval(gaplessRetireTimeoutMs);
         QObject::connect(&mRetireTimer, &QTimer::timeout, this, &Player::retireOldPlayer);
 
         mMpris->setServiceName(QLatin1String("unplayer"));
@@ -284,7 +336,7 @@ namespace unplayer
 
         for (size_t i = 0; i < mPlayers.size(); ++i) {
             QMediaPlayer* player = mPlayers[i];
-            player->setNotifyInterval(100);
+            player->setNotifyInterval(50);
             QObject::connect(player, &QMediaPlayer::stateChanged, this, [=](QMediaPlayer::State newState) {
                 handleStateChanged(i, newState);
             });
@@ -328,7 +380,46 @@ namespace unplayer
             });
         }
 
+        QObject::connect(mFFmpegPlayer, &FFmpegPlayer::stateChanged, this, &Player::handleFFmpegStateChanged);
+        QObject::connect(mFFmpegPlayer, &FFmpegPlayer::positionChanged, this, [this](qint64 pos) {
+            if (usingFFmpeg() && !mSettingNewTrack) {
+                mMpris->setPosition(pos * 1000);
+                emit positionChanged(pos);
+            }
+        });
+        QObject::connect(mFFmpegPlayer, &FFmpegPlayer::durationChanged, this, [this](qint64 dur) {
+            if (usingFFmpeg() && !mSettingNewTrack) {
+                emit durationChanged(dur);
+            }
+        });
+        QObject::connect(mFFmpegPlayer, &FFmpegPlayer::seekableChanged, this, [this](bool seek) {
+            if (usingFFmpeg() && !mSettingNewTrack) {
+                emit seekableChanged(seek);
+            }
+        });
+        QObject::connect(mFFmpegPlayer, &FFmpegPlayer::endOfMedia, this, [this]() {
+            if (usingFFmpeg()) {
+                handleEndOfMedia();
+            }
+        });
+        QObject::connect(mFFmpegPlayer, &FFmpegPlayer::gaplessTransitioned, this, [this](const QUrl&) {
+            if (!usingFFmpeg()) {
+                return;
+            }
+            mCurrentReplayGain = std::move(mPreloadedReplayGain);
+            mPreloadedUrl.clear();
+            mPreloadedReplayGain.reset();
+            mHandlingGaplessTransition = true;
+            mQueue->nextOnEos();
+            mHandlingGaplessTransition = false;
+            schedulePreloadNextTrack();
+        });
+        QObject::connect(mFFmpegPlayer, &FFmpegPlayer::error, this, &Player::handleFFmpegError);
+
         const auto settings = Settings::instance();
+        QObject::connect(settings, &Settings::audioBackendChanged, this, [this](AudioBackend::Backend) {
+            switchBackend();
+        });
         QObject::connect(settings, &Settings::gaplessPlaybackChanged, this, [this](bool enabled) {
             if (enabled) {
                 schedulePreloadNextTrack();
@@ -386,9 +477,14 @@ namespace unplayer
                 mCurrentReplayGain.reset();
 
                 mSettingNewTrack = true;
-                activePlayer()->stop();
-                activePlayer()->setMedia(QMediaContent());
-                updateReplayGainVolume();
+                if (usingFFmpeg()) {
+                    mFFmpegPlayer->stop();
+                    mFFmpegPlayer->setMedia(QUrl(), 0, 1.0);
+                } else {
+                    activePlayer()->stop();
+                    activePlayer()->setMedia(QMediaContent());
+                    updateReplayGainVolume();
+                }
                 mSettingNewTrack = false;
 
                 syncActivePlayerState();
@@ -396,6 +492,43 @@ namespace unplayer
             } else {
                 const QueueTrack* track = mQueue->tracks()[static_cast<size_t>(mQueue->currentIndex())].get();
                 qInfo() << "track =" << track->url;
+
+                if (usingFFmpeg()) {
+                    if (!mRestoringTracks && Settings::instance()->gaplessPlayback() && mFFmpegPlayer->hasPreloaded(track->url)) {
+                        mCurrentReplayGain = std::move(mPreloadedReplayGain);
+                        mPreloadedUrl.clear();
+                        mPreloadedReplayGain.reset();
+                        mSettingNewTrack = true;
+                        mFFmpegPlayer->switchToPreloaded();
+                        mSettingNewTrack = false;
+                        syncActivePlayerState();
+                        updateMprisMetadata(track);
+                        schedulePreloadNextTrack();
+                        return;
+                    }
+
+                    clearPreloadedTrack();
+                    mCurrentReplayGain = loadReplayGainInfo(track->url);
+                    const double linearGain = computeReplayGainLinear(mCurrentReplayGain, true);
+
+                    mSettingNewTrack = true;
+                    mFFmpegPlayer->setMedia(track->url, trackDurationMs(track), linearGain);
+                    mSettingNewTrack = false;
+
+                    if (mRestoringTracks) {
+                        if (setAsCurrentWasSet) {
+                            mFFmpegPlayer->setPosition(Settings::instance()->playerPosition());
+                        }
+                        mRestoringTracks = false;
+                    } else {
+                        mFFmpegPlayer->play();
+                    }
+
+                    syncActivePlayerState();
+                    updateMprisMetadata(track);
+                    schedulePreloadNextTrack();
+                    return;
+                }
 
                 if (!mRestoringTracks && Settings::instance()->gaplessPlayback() && canUsePreloadedTrack(track->url)) {
                     switchToPreloadedPlayer(false);
@@ -408,12 +541,7 @@ namespace unplayer
                 retireOldPlayer();
                 clearPreloadedTrack();
 
-                if (track->url.isLocalFile()) {
-                    const QString filePath(track->url.path());
-                    mCurrentReplayGain = tagutils::getTrackReplayGainInfo(filePath, fileutils::extensionFromSuffix(QFileInfo(filePath).suffix()));
-                } else {
-                    mCurrentReplayGain.reset();
-                }
+                mCurrentReplayGain = loadReplayGainInfo(track->url);
 
                 mSettingNewTrack = true;
                 activePlayer()->setMedia(track->url);
@@ -450,14 +578,16 @@ namespace unplayer
         QObject::connect(mMpris, &MprisPlayer::nextRequested, mQueue, &Queue::next);
         QObject::connect(mMpris, &MprisPlayer::previousRequested, mQueue, &Queue::previous);
         QObject::connect(mMpris, &MprisPlayer::setPositionRequested, this, [=](const QDBusObjectPath& trackId, qint64 position) {
-            if (activePlayer()->state() != QMediaPlayer::StoppedState &&
+            const QMediaPlayer::State curState = usingFFmpeg() ? mFFmpegPlayer->state() : activePlayer()->state();
+            if (curState != QMediaPlayer::StoppedState &&
                     mQueue->currentIndex() != -1 &&
                     trackId.path() == mQueue->tracks()[static_cast<size_t>(mQueue->currentIndex())]->getTrackId()) {
                 setPosition(position / 1000);
             }
         });
         QObject::connect(mMpris, &MprisPlayer::seekRequested, this, [=](qint64 offset) {
-            if (activePlayer()->state() != QMediaPlayer::StoppedState) {
+            const QMediaPlayer::State curState = usingFFmpeg() ? mFFmpegPlayer->state() : activePlayer()->state();
+            if (curState != QMediaPlayer::StoppedState) {
                 setPosition(position() - (offset / 1000));
             }
         });
@@ -483,16 +613,134 @@ namespace unplayer
         return mPlayers[1 - mActivePlayerIndex];
     }
 
+    bool Player::usingFFmpeg() const
+    {
+        return mUseFFmpeg;
+    }
+
+    void Player::handleFFmpegStateChanged(QMediaPlayer::State newState)
+    {
+        if (!usingFFmpeg() || mSettingNewTrack) {
+            return;
+        }
+        if (newState != mReportedState) {
+            const bool wasPlaying = (mReportedState == QMediaPlayer::PlayingState);
+            const bool nowPlaying = (newState == QMediaPlayer::PlayingState);
+            mReportedState = newState;
+
+            if (nowPlaying != wasPlaying) {
+                emit playingChanged();
+            }
+
+            switch (newState) {
+            case QMediaPlayer::StoppedState:
+                mMpris->setPlaybackStatus(Mpris::Stopped);
+                break;
+            case QMediaPlayer::PlayingState:
+                mMpris->setPlaybackStatus(Mpris::Playing);
+                if (mStoppedAfterEos) {
+                    mStoppedAfterEos = false;
+                    mQueue->nextOnEos();
+                } else {
+                    schedulePreloadNextTrack();
+                }
+                break;
+            case QMediaPlayer::PausedState:
+                mMpris->setPlaybackStatus(Mpris::Paused);
+                break;
+            }
+        }
+    }
+
+    void Player::handleFFmpegError(const QString& message)
+    {
+        if (!usingFFmpeg()) {
+            return;
+        }
+        qWarning() << "FFmpeg error:" << message;
+#ifdef UNPLAYER_SAILFISHOS
+        showFFmpegErrorNotification(message);
+#endif
+    }
+
+    void Player::switchBackend()
+    {
+        const bool newUseFFmpeg = (Settings::instance()->audioBackend() == AudioBackend::FFmpeg);
+        if (newUseFFmpeg == mUseFFmpeg) {
+            return;
+        }
+
+        const bool wasPlaying = isPlaying();
+        const qint64 savedPosition = position();
+
+        mGaplessHandoffTimer.stop();
+        retireOldPlayer();
+        clearPreloadedTrack();
+
+        mSettingNewTrack = true;
+        if (mUseFFmpeg) {
+            mFFmpegPlayer->stop();
+            mFFmpegPlayer->setMedia(QUrl(), 0, 1.0);
+        } else {
+            activePlayer()->stop();
+            activePlayer()->setMedia(QMediaContent());
+        }
+        mUseFFmpeg = newUseFFmpeg;
+        fileutils::setFFmpegSupport(mUseFFmpeg, FFmpegManager::instance()->executablePath());
+        mSettingNewTrack = false;
+
+        if (mQueue->currentIndex() != -1) {
+            const QueueTrack* track = mQueue->tracks()[static_cast<size_t>(mQueue->currentIndex())].get();
+            mCurrentReplayGain = loadReplayGainInfo(track->url);
+            if (mUseFFmpeg) {
+                const double linearGain = computeReplayGainLinear(mCurrentReplayGain, true);
+                mSettingNewTrack = true;
+                mFFmpegPlayer->setMedia(track->url, trackDurationMs(track), linearGain);
+                mSettingNewTrack = false;
+                if (savedPosition > 0) {
+                    mFFmpegPlayer->setPosition(savedPosition);
+                }
+                if (wasPlaying) {
+                    mFFmpegPlayer->play();
+                }
+            } else {
+                mSettingNewTrack = true;
+                activePlayer()->setMedia(track->url);
+                updateReplayGainVolume();
+                mSettingNewTrack = false;
+                if (savedPosition > 0) {
+                    activePlayer()->setPosition(savedPosition);
+                }
+                if (wasPlaying) {
+                    activePlayer()->play();
+                }
+            }
+            syncActivePlayerState();
+            updateMprisMetadata(track);
+            schedulePreloadNextTrack();
+            scheduleGaplessHandoff();
+        } else {
+            syncActivePlayerState();
+            updateMprisMetadata(nullptr);
+        }
+    }
+
     void Player::handleStateChanged(size_t playerIndex, QMediaPlayer::State newState)
     {
+        if (usingFFmpeg()) {
+            return;
+        }
         if (mPlayers[playerIndex] == mRetiringPlayer) {
-            if (newState == QMediaPlayer::StoppedState || newState == QMediaPlayer::PausedState) {
+            if (newState == QMediaPlayer::StoppedState) {
                 QTimer::singleShot(0, this, &Player::retireOldPlayer);
             }
             return;
         }
 
         if (playerIndex != mActivePlayerIndex) {
+            if (newState == QMediaPlayer::PausedState) {
+                scheduleGaplessHandoff();
+            }
             return;
         }
 
@@ -535,6 +783,9 @@ namespace unplayer
 
     void Player::handleMediaStatusChanged(size_t playerIndex, QMediaPlayer::MediaStatus status)
     {
+        if (usingFFmpeg()) {
+            return;
+        }
         if (mPlayers[playerIndex] == mRetiringPlayer) {
             if (status == QMediaPlayer::EndOfMedia || status == QMediaPlayer::InvalidMedia) {
                 QTimer::singleShot(0, this, &Player::retireOldPlayer);
@@ -544,6 +795,9 @@ namespace unplayer
 
         if (playerIndex != mActivePlayerIndex) {
             if (status == QMediaPlayer::LoadedMedia || status == QMediaPlayer::BufferedMedia) {
+                if (!mPreloadedUrl.isEmpty() && mPlayers[playerIndex]->state() == QMediaPlayer::StoppedState) {
+                    mPlayers[playerIndex]->pause();
+                }
                 scheduleGaplessHandoff();
             } else if (status == QMediaPlayer::InvalidMedia) {
                 qWarning() << "Gapless preload: invalid media" << mPreloadedUrl;
@@ -607,7 +861,11 @@ namespace unplayer
         if (mRetiringPlayer != nullptr || mPreloadedUrl.isEmpty() || mPreloadedUrl != url) {
             return false;
         }
-        const QMediaPlayer::MediaStatus status = standbyPlayer()->mediaStatus();
+        const QMediaPlayer* standby = standbyPlayer();
+        if (standby->state() != QMediaPlayer::PausedState) {
+            return false;
+        }
+        const QMediaPlayer::MediaStatus status = standby->mediaStatus();
         return (status == QMediaPlayer::LoadedMedia || status == QMediaPlayer::BufferedMedia);
     }
 
@@ -636,7 +894,7 @@ namespace unplayer
             oldPlayer->setMedia(QMediaContent());
         }
 
-        syncActivePlayerState();
+        syncActivePlayerState(retireAsynchronously);
     }
 
     void Player::retireOldPlayer()
@@ -652,11 +910,11 @@ namespace unplayer
         schedulePreloadNextTrack();
     }
 
-    void Player::syncActivePlayerState()
+    void Player::syncActivePlayerState(bool preservePlayingState)
     {
-        QMediaPlayer* active = activePlayer();
-        const QMediaPlayer::State newState = active->state();
-        if (newState != mReportedState) {
+        const QMediaPlayer::State newState = usingFFmpeg() ? mFFmpegPlayer->state() : activePlayer()->state();
+        const bool keepPlaying = preservePlayingState && mReportedState == QMediaPlayer::PlayingState && newState == QMediaPlayer::PausedState;
+        if (!keepPlaying && newState != mReportedState) {
             const bool wasPlaying = (mReportedState == QMediaPlayer::PlayingState);
             const bool nowPlaying = (newState == QMediaPlayer::PlayingState);
             mReportedState = newState;
@@ -676,11 +934,11 @@ namespace unplayer
             }
         }
 
-        const qint64 pos = active->position();
+        const qint64 pos = position();
         mMpris->setPosition(pos * 1000);
-        emit durationChanged(active->duration());
+        emit durationChanged(duration());
         emit positionChanged(pos);
-        emit seekableChanged(active->isSeekable());
+        emit seekableChanged(isSeekable());
     }
 
     void Player::schedulePreloadNextTrack()
@@ -713,22 +971,27 @@ namespace unplayer
         }
 
         const QueueTrack* nextTrack = mQueue->tracks()[static_cast<size_t>(nextIndex)].get();
+        if (usingFFmpeg()) {
+            if (mPreloadedUrl != nextTrack->url) {
+                mPreloadedUrl = nextTrack->url;
+                mPreloadedReplayGain = loadReplayGainInfo(nextTrack->url);
+            }
+            mFFmpegPlayer->preloadNext(nextTrack->url, trackDurationMs(nextTrack), computeReplayGainLinear(mPreloadedReplayGain, false));
+            return;
+        }
+
         if (mPreloadedUrl == nextTrack->url && standbyPlayer()->mediaStatus() != QMediaPlayer::InvalidMedia) {
             updateStandbyReplayGainVolume();
             scheduleGaplessHandoff();
             return;
         }
 
-        mPreloadedUrl = nextTrack->url;
-        if (nextTrack->url.isLocalFile()) {
-            const QString filePath(nextTrack->url.path());
-            mPreloadedReplayGain = tagutils::getTrackReplayGainInfo(filePath, fileutils::extensionFromSuffix(QFileInfo(filePath).suffix()));
-        } else {
-            mPreloadedReplayGain.reset();
-        }
-
         QMediaPlayer* standby = standbyPlayer();
         standby->stop();
+
+        mPreloadedUrl = nextTrack->url;
+        mPreloadedReplayGain = loadReplayGainInfo(nextTrack->url);
+
         updateStandbyReplayGainVolume();
         standby->setMedia(nextTrack->url);
         standby->pause();
@@ -739,6 +1002,9 @@ namespace unplayer
     {
         mPreloadTimer.stop();
         mGaplessHandoffTimer.stop();
+        if (mFFmpegPlayer) {
+            mFFmpegPlayer->clearPreload();
+        }
         if (mRetiringPlayer == standbyPlayer()) {
             retireOldPlayer();
         }
@@ -752,7 +1018,8 @@ namespace unplayer
 
     void Player::scheduleGaplessHandoff()
     {
-        if (!Settings::instance()->gaplessPlayback()
+        if (usingFFmpeg()
+                || !Settings::instance()->gaplessPlayback()
                 || mStopAfterEos
                 || mRestoringTracks
                 || mRetiringPlayer != nullptr
@@ -763,7 +1030,7 @@ namespace unplayer
         }
 
         const qint64 dur = activePlayer()->duration();
-        if (dur <= 2000) {
+        if (dur <= 1000) {
             mGaplessHandoffTimer.stop();
             return;
         }
@@ -792,9 +1059,10 @@ namespace unplayer
             return;
         }
 
+        constexpr qint64 coarseThresholdMs = gaplessLookaheadMs + 1000;
         int delayMs = 0;
-        if (remainingMs > 2000) {
-            delayMs = static_cast<int>(std::min<qint64>(remainingMs - 1000, 60000));
+        if (remainingMs > coarseThresholdMs) {
+            delayMs = static_cast<int>(std::min<qint64>(remainingMs - coarseThresholdMs, 60000));
         } else {
             delayMs = static_cast<int>(std::max<qint64>(10, (remainingMs - gaplessLookaheadMs) / 2));
         }
@@ -814,7 +1082,7 @@ namespace unplayer
 
         const qint64 dur = activePlayer()->duration();
         const qint64 pos = activePlayer()->position();
-        if (dur <= 2000 || pos < 0) {
+        if (dur <= 1000 || pos < 0) {
             return;
         }
 
@@ -866,6 +1134,10 @@ namespace unplayer
 
     void Player::updateReplayGainVolume()
     {
+        if (usingFFmpeg()) {
+            mFFmpegPlayer->setLinearGain(computeReplayGainLinear(mCurrentReplayGain, true));
+            return;
+        }
         const int targetVolume = computeReplayGainVolume(mCurrentReplayGain, true);
         QMediaPlayer* active = activePlayer();
         if (active->volume() != targetVolume) {
@@ -876,6 +1148,10 @@ namespace unplayer
     void Player::updateStandbyReplayGainVolume()
     {
         if (mPreloadedUrl.isEmpty()) {
+            return;
+        }
+        if (usingFFmpeg()) {
+            mFFmpegPlayer->setPreloadLinearGain(computeReplayGainLinear(mPreloadedReplayGain, false));
             return;
         }
         const int targetVolume = computeReplayGainVolume(mPreloadedReplayGain, false);

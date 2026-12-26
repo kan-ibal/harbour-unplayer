@@ -53,7 +53,32 @@ namespace unplayer
             return new QSettings(parent);
         }
         const QLatin1String libraryDirectoriesKey("libraryDirectories");
+        const QLatin1String libraryDirectoryLocationKey("libraryDirectoryLocation");
+        const QLatin1String playlistsDirectoryLocationKey("playlistsDirectoryLocation");
         const QLatin1String openLibraryOnStartupKey("openLibraryOnStartup");
+
+        QString libraryDirectoryForLocation(MediaLocation::Location location)
+        {
+            return (location == MediaLocation::SdCard)
+                    ? Utils::sdcardMusicDirectory()
+                    : Utils::homeMusicDirectory();
+        }
+
+        QString playlistsDirectoryForLocation(MediaLocation::Location location)
+        {
+            return QDir::cleanPath(libraryDirectoryForLocation(location) + QStringLiteral("/playlists"));
+        }
+
+        MediaLocation::Location locationFromPath(const QString& path)
+        {
+            const QString sdcard(Utils::sdcardPath(true));
+            if ((!sdcard.isEmpty() && path.startsWith(sdcard))
+                    || path.startsWith(QLatin1String("/run/media/"))
+                    || path.startsWith(QLatin1String("/media/sdcard"))) {
+                return MediaLocation::SdCard;
+            }
+            return MediaLocation::Internal;
+        }
         const QLatin1String blacklistedDirectoriesKey("blacklistedDirectories");
         const QLatin1String defaultDirectoryKey("defaultDirectory");
         const QLatin1String useDirectoryMediaArtKey("useDirectoryMediaArt");
@@ -61,6 +86,7 @@ namespace unplayer
         const QLatin1String showVideoFilesKey("showVideoFiles");
         const QLatin1String useAlbumArtistKey("useAlbumArtist");
         const QLatin1String showNowPlayingCodecInfoKey("showNowPlayingCodecInfo");
+        const QLatin1String audioBackendKey("audioBackend");
         const QLatin1String gaplessPlaybackKey("gaplessPlayback");
         const QLatin1String replayGainEnabledKey("replayGainEnabled");
         const QLatin1String replayGainModeKey("replayGainMode");
@@ -105,18 +131,66 @@ namespace unplayer
 
     bool Settings::hasLibraryDirectories() const
     {
-        return !mSettings->value(libraryDirectoriesKey).toStringList().isEmpty();
+        return !libraryDirectories().isEmpty();
+    }
+
+    MediaLocation::Location Settings::libraryDirectoryLocation() const
+    {
+        const int location = mSettings->value(libraryDirectoryLocationKey, static_cast<int>(MediaLocation::Internal)).toInt();
+        return (location == static_cast<int>(MediaLocation::SdCard)) ? MediaLocation::SdCard : MediaLocation::Internal;
+    }
+
+    void Settings::setLibraryDirectoryLocation(MediaLocation::Location location)
+    {
+        if (location != libraryDirectoryLocation()) {
+            const QString newLibraryDirectory(libraryDirectoryForLocation(location));
+            mSettings->setValue(libraryDirectoryLocationKey, static_cast<int>(location));
+            mSettings->setValue(libraryDirectoriesKey, QStringList{newLibraryDirectory});
+            mSettings->setValue(defaultDirectoryKey, newLibraryDirectory);
+            mSettings->sync();
+            emit libraryDirectoryLocationChanged(location);
+            emit libraryDirectoriesChanged();
+        }
+    }
+
+    QString Settings::libraryDirectory() const
+    {
+        return libraryDirectoryForLocation(libraryDirectoryLocation());
+    }
+
+    MediaLocation::Location Settings::playlistsDirectoryLocation() const
+    {
+        const int location = mSettings->value(playlistsDirectoryLocationKey, static_cast<int>(MediaLocation::Internal)).toInt();
+        return (location == static_cast<int>(MediaLocation::SdCard)) ? MediaLocation::SdCard : MediaLocation::Internal;
+    }
+
+    void Settings::setPlaylistsDirectoryLocation(MediaLocation::Location location)
+    {
+        if (location != playlistsDirectoryLocation()) {
+            mSettings->setValue(playlistsDirectoryLocationKey, static_cast<int>(location));
+            mSettings->sync();
+            emit playlistsDirectoryLocationChanged(location);
+        }
+    }
+
+    QString Settings::playlistsDirectory() const
+    {
+        return playlistsDirectoryForLocation(playlistsDirectoryLocation());
     }
 
     QStringList Settings::libraryDirectories() const
     {
-        return mSettings->value(libraryDirectoriesKey).toStringList();
+        return QStringList{libraryDirectory()};
     }
 
     void Settings::setLibraryDirectories(const QStringList& directories)
     {
         mSettings->setValue(libraryDirectoriesKey, directories);
+        if (!directories.isEmpty()) {
+            mSettings->setValue(libraryDirectoryLocationKey, static_cast<int>(locationFromPath(directories.first())));
+        }
         mSettings->sync();
+        emit libraryDirectoryLocationChanged(libraryDirectoryLocation());
         emit libraryDirectoriesChanged();
     }
 
@@ -155,7 +229,7 @@ namespace unplayer
 
     QString Settings::defaultDirectory() const
     {
-        return mSettings->value(defaultDirectoryKey, QStandardPaths::writableLocation(QStandardPaths::HomeLocation)).toString();
+        return mSettings->value(defaultDirectoryKey, libraryDirectory()).toString();
     }
 
     void Settings::setDefaultDirectory(const QString& directory)
@@ -208,6 +282,21 @@ namespace unplayer
             mSettings->setValue(showNowPlayingCodecInfoKey, show);
             mSettings->sync();
             emit showNowPlayingCodecInfoChanged(show);
+        }
+    }
+
+    AudioBackend::Backend Settings::audioBackend() const
+    {
+        const int backend = mSettings->value(audioBackendKey, static_cast<int>(AudioBackend::QMediaPlayer)).toInt();
+        return (backend == static_cast<int>(AudioBackend::FFmpeg)) ? AudioBackend::FFmpeg : AudioBackend::QMediaPlayer;
+    }
+
+    void Settings::setAudioBackend(AudioBackend::Backend backend)
+    {
+        if (backend != audioBackend()) {
+            mSettings->setValue(audioBackendKey, static_cast<int>(backend));
+            mSettings->sync();
+            emit audioBackendChanged(backend);
         }
     }
 
@@ -483,13 +572,15 @@ namespace unplayer
         : QObject(parent),
           mSettings(createSettings(this))
     {
-        if (!mSettings->contains(libraryDirectoriesKey)) {
-            QStringList directories{QStandardPaths::writableLocation(QStandardPaths::MusicLocation)};
-            const QString sdcardPath(Utils::sdcardPath(true));
-            if (!sdcardPath.isEmpty()) {
-                directories.append(sdcardPath);
+        if (!mSettings->contains(libraryDirectoryLocationKey)) {
+            MediaLocation::Location initialLocation = MediaLocation::Internal;
+            const QStringList existing(mSettings->value(libraryDirectoriesKey).toStringList());
+            if (!existing.isEmpty()) {
+                initialLocation = locationFromPath(existing.first());
             }
-            setLibraryDirectories(directories);
+            mSettings->setValue(libraryDirectoryLocationKey, static_cast<int>(initialLocation));
+            mSettings->setValue(libraryDirectoriesKey, QStringList{libraryDirectoryForLocation(initialLocation)});
+            mSettings->sync();
         }
     }
 }

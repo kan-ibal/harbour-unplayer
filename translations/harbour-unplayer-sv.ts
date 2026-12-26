@@ -836,10 +836,6 @@
         <translation>Spår</translation>
     </message>
     <message>
-        <source>Album</source>
-        <translation>Album</translation>
-    </message>
-    <message>
         <source>Prevent clipping</source>
         <translation>Förhindra klippning</translation>
     </message>
@@ -854,6 +850,206 @@
     <message>
         <source>Fallback gain (without ReplayGain)</source>
         <translation>Fallback-förstärkning (utan ReplayGain)</translation>
+    </message>
+    <message>
+        <source>+%1 dB</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 dB</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Library directory</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>~/Music</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>sdcard/Music</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Playlists directory</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>~/Music/playlists</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>sdcard/Music/playlists</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Audio backend</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>QMediaPlayer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>FFmpeg</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Static build</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>System</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>FFmpeg: %1%2 (%3)
+%4</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>FFmpeg is not installed. Prebuilt static builds are unavailable for %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>FFmpeg is not installed. Download static build (%1) to:
+%2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Update FFmpeg</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Download FFmpeg</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Prebuilt static FFmpeg is not available for %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Failed to create directory: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Checking latest FFmpeg release...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Download cancelled</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Failed to check FFmpeg release: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Invalid release metadata received from GitHub</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Asset %1 was not found in the latest FFmpegBin release</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Failed to create temporary file: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Downloading FFmpeg %1...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Downloading FFmpeg %1 (%2 / %3 MiB)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Downloading FFmpeg %1 (%2 MiB)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Failed to save FFmpeg archive: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Download failed: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Extracting FFmpeg...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>FFmpeg was extracted but is not executable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>FFmpeg installed (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Failed to remove %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Removed downloaded FFmpeg</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>FFmpeg is not installed. Download it in Settings.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Failed to initialize audio output</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Failed to start audio output</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>FFmpeg executable not found</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>FFmpeg playback error (exit code %1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Failed to start FFmpeg: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>ReplayGain track gain</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>ReplayGain track peak</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>ReplayGain album gain</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>ReplayGain album peak</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n item(s) selected</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Removing %n item(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
     </message>
 </context>
 </TS>

@@ -773,7 +773,7 @@
     </message>
     <message>
         <source>Replace queue</source>
-        <translation type="unfinished"></translation>
+        <translation>Podmień kolejkę</translation>
     </message>
     <message>
         <source>Play</source>
@@ -785,51 +785,51 @@
     </message>
     <message>
         <source>%L1-bit · %2 kHz · %L3 kbit/s · %4</source>
-        <translation type="unfinished"></translation>
+        <translation>%L1-bit · %2 kHz · %L3 kbit/s · %4</translation>
     </message>
     <message>
         <source>%1 kHz · %L2 kbit/s · %3</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 kHz · %L2 kbit/s · %3</translation>
     </message>
     <message>
         <source>Show audio codec information on Now Playing screen</source>
-        <translation type="unfinished"></translation>
+        <translation>Pokaż informację o kodekach audio na ekranie Teraz Odtwarzane</translation>
     </message>
     <message>
         <source>Audio codec</source>
-        <translation type="unfinished"></translation>
+        <translation>Kodek audio</translation>
     </message>
     <message>
         <source>Bit depth</source>
-        <translation type="unfinished"></translation>
+        <translation>Ilość bitów</translation>
     </message>
     <message>
         <source>Sample rate</source>
-        <translation type="unfinished"></translation>
+        <translation>Częstotliwość próbkowania</translation>
     </message>
     <message>
         <source>Channels</source>
-        <translation type="unfinished"></translation>
+        <translation>Kanały</translation>
     </message>
     <message>
         <source>File format is not supported</source>
-        <translation type="unfinished"></translation>
+        <translation>Format pliku jest nie obsługiwany</translation>
     </message>
     <message>
         <source>Error playing file</source>
-        <translation type="unfinished"></translation>
+        <translation>Błąd odtwarzania pliku</translation>
     </message>
     <message>
         <source>%1 kbit/s</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 kbit/s</translation>
     </message>
     <message>
         <source>%1 bits</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 bity/ów</translation>
     </message>
     <message>
         <source>%1 Hz</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 Hz</translation>
     </message>
     <message>
         <source>Gapless playback</source>
@@ -860,10 +860,6 @@
         <translation>Utwór</translation>
     </message>
     <message>
-        <source>Album</source>
-        <translation>Album</translation>
-    </message>
-    <message>
         <source>Prevent clipping</source>
         <translation>Chroń przez zniekształceniami</translation>
     </message>
@@ -878,6 +874,208 @@
     <message>
         <source>Fallback gain (without ReplayGain)</source>
         <translation>Wzmocnienie domyślne (bez ReplayGain)</translation>
+    </message>
+    <message>
+        <source>+%1 dB</source>
+        <translation>+%1 dB</translation>
+    </message>
+    <message>
+        <source>%1 dB</source>
+        <translation>%1 dB</translation>
+    </message>
+    <message>
+        <source>Library directory</source>
+        <translation>Biblioteka</translation>
+    </message>
+    <message>
+        <source>~/Music</source>
+        <translation>~/Music</translation>
+    </message>
+    <message>
+        <source>sdcard/Music</source>
+        <translation>sdcard/Music</translation>
+    </message>
+    <message>
+        <source>Playlists directory</source>
+        <translation>Katalog list odtwarzania</translation>
+    </message>
+    <message>
+        <source>~/Music/playlists</source>
+        <translation>~/Music/playlists</translation>
+    </message>
+    <message>
+        <source>sdcard/Music/playlists</source>
+        <translation>sdcard/Music/playlists</translation>
+    </message>
+    <message>
+        <source>Audio backend</source>
+        <translation>Moduł audio</translation>
+    </message>
+    <message>
+        <source>QMediaPlayer</source>
+        <translation>QMediaPlayer</translation>
+    </message>
+    <message>
+        <source>FFmpeg</source>
+        <translation>FFmpeg</translation>
+    </message>
+    <message>
+        <source>Static build</source>
+        <translation>Binarna kompilacja</translation>
+    </message>
+    <message>
+        <source>System</source>
+        <translation>System</translation>
+    </message>
+    <message>
+        <source>FFmpeg: %1%2 (%3) %4</source>
+        <translation>FFmpeg: %1%2 (%3) %4</translation>
+    </message>
+    <message>
+        <source>FFmpeg is not installed. Prebuilt static builds are unavailable for %1.</source>
+        <translation>FFmpeg nie jest zainstalowany. Binarne kompilacje nie są dostępne dla %1.</translation>
+    </message>
+    <message>
+        <source>FFmpeg is not installed. Download static build (%1) to:
+%2</source>
+        <translation>FFmpeg nie jest zainstalowany. Pobierz kompilację binarną (%1) do:
+%2</translation>
+    </message>
+    <message>
+        <source>Update FFmpeg</source>
+        <translation>Zaktualizuj FFmpeg</translation>
+    </message>
+    <message>
+        <source>Download FFmpeg</source>
+        <translation>Pobierz FFmpeg</translation>
+    </message>
+    <message>
+        <source>Prebuilt static FFmpeg is not available for %1</source>
+        <translation>Binarna kompilacja FFmpeg jest niedostępna dla %1</translation>
+    </message>
+    <message>
+        <source>Failed to create directory: %1</source>
+        <translation>Błąd tworzenia katalogu: %1</translation>
+    </message>
+    <message>
+        <source>Checking latest FFmpeg release...</source>
+        <translation>Sprawdzanie ostatniego dostępnego wydania FFmpeg...</translation>
+    </message>
+    <message>
+        <source>Download cancelled</source>
+        <translation>Pobieranie przerwane</translation>
+    </message>
+    <message>
+        <source>Failed to check FFmpeg release: %1</source>
+        <translation>Błąd sprawdzania wydania FFmpeg: %1</translation>
+    </message>
+    <message>
+        <source>Invalid release metadata received from GitHub</source>
+        <translation>Otrzymano błędne metadane wydań z Github</translation>
+    </message>
+    <message>
+        <source>Asset %1 was not found in the latest FFmpegBin release</source>
+        <translation>Zasób %1 nie został znaleziony w ostatnim wydaniu FFmpegBin</translation>
+    </message>
+    <message>
+        <source>Failed to create temporary file: %1</source>
+        <translation>Błąd tworzenia tymczasowego pliku: %1</translation>
+    </message>
+    <message>
+        <source>Downloading FFmpeg %1...</source>
+        <translation>Pobieranie FFmpeg %1...</translation>
+    </message>
+    <message>
+        <source>Downloading FFmpeg %1 (%2 / %3 MiB)</source>
+        <translation>Pobieranie FFmpeg %1 (%2 / %3 MiB)</translation>
+    </message>
+    <message>
+        <source>Downloading FFmpeg %1 (%2 MiB)</source>
+        <translation>Pobieranie FFmpeg %1 (%2 MiB)</translation>
+    </message>
+    <message>
+        <source>Failed to save FFmpeg archive: %1</source>
+        <translation>Błąd zapisu archiwum FFmpeg: %1</translation>
+    </message>
+    <message>
+        <source>Download failed: %1</source>
+        <translation>Pobieranie nie powiodło się: %1</translation>
+    </message>
+    <message>
+        <source>Extracting FFmpeg...</source>
+        <translation>Wypakowywanie FFmpeg...</translation>
+    </message>
+    <message>
+        <source>FFmpeg was extracted but is not executable</source>
+        <translation>FFmpeg został rozpakowany ale nie jest wykonywalny</translation>
+    </message>
+    <message>
+        <source>FFmpeg installed (%1)</source>
+        <translation>FFmpeg został zainstalowany (%1)</translation>
+    </message>
+    <message>
+        <source>Failed to remove %1</source>
+        <translation>Błąd usuwania %1</translation>
+    </message>
+    <message>
+        <source>Removed downloaded FFmpeg</source>
+        <translation>Usunięto ściągnięty FFmpeg</translation>
+    </message>
+    <message>
+        <source>FFmpeg is not installed. Download it in Settings.</source>
+        <translation>FFmpeg nie jest zainstalowany. Pobierz go w Ustawieniach.</translation>
+    </message>
+    <message>
+        <source>Failed to initialize audio output</source>
+        <translation>Błąd aktywowania wyjścia audio</translation>
+    </message>
+    <message>
+        <source>Failed to start audio output</source>
+        <translation>Błąd startu wyjścia audio</translation>
+    </message>
+    <message>
+        <source>FFmpeg executable not found</source>
+        <translation>Plik wykonywalny FFmpeg nie został znaleziony.</translation>
+    </message>
+    <message>
+        <source>FFmpeg playback error (exit code %1)</source>
+        <translation>Błąd odtwarzania FFmpeg (kod błędu %1)</translation>
+    </message>
+    <message>
+        <source>Failed to start FFmpeg: %1</source>
+        <translation>Błąd startu FFmpeg: %1</translation>
+    </message>
+    <message>
+        <source>ReplayGain track gain</source>
+        <translation>Wzmocnienie ścieżki ReplayGain</translation>
+    </message>
+    <message>
+        <source>ReplayGain track peak</source>
+        <translation>Szczyt ścieżki ReplayGain</translation>
+    </message>
+    <message>
+        <source>ReplayGain album gain</source>
+        <translation>Wzmocnienie albumu ReplayGain</translation>
+    </message>
+    <message>
+        <source>ReplayGain album peak</source>
+        <translation>Szczyt albumu ReplayGain</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n item(s) selected</source>
+        <translation type="unfinished">
+            <numerusform>%n element wybrane</numerusform>
+            <numerusform>%n elementy wybrane</numerusform>
+            <numerusform>%n elementów wybranych</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Removing %n item(s)</source>
+        <translation type="unfinished">
+            <numerusform>Usuwanie %n elementu</numerusform>
+            <numerusform>Usuwanie %n elementów</numerusform>
+            <numerusform>Usuwanie %n elementów</numerusform>
+        </translation>
     </message>
 </context>
 </TS>

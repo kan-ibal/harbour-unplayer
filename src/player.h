@@ -34,6 +34,7 @@ class MprisPlayer;
 
 namespace unplayer
 {
+    class FFmpegPlayer;
     class Queue;
     struct QueueTrack;
 
@@ -73,16 +74,20 @@ namespace unplayer
 
         QMediaPlayer* activePlayer() const;
         QMediaPlayer* standbyPlayer() const;
+        bool usingFFmpeg() const;
 
         void handleStateChanged(size_t playerIndex, QMediaPlayer::State newState);
         void handleMediaStatusChanged(size_t playerIndex, QMediaPlayer::MediaStatus status);
         void handleEndOfMedia();
+        void handleFFmpegStateChanged(QMediaPlayer::State newState);
+        void handleFFmpegError(const QString& message);
+        void switchBackend();
 
         bool canUsePreloadedTrack(const QUrl& url) const;
         bool isPreloadedTrackReady(const QUrl& url) const;
         void switchToPreloadedPlayer(bool retireAsynchronously);
         void retireOldPlayer();
-        void syncActivePlayerState();
+        void syncActivePlayerState(bool preservePlayingState = false);
         void schedulePreloadNextTrack();
         void preloadNextTrackIfNeeded();
         void clearPreloadedTrack();
@@ -96,12 +101,14 @@ namespace unplayer
         std::array<QMediaPlayer*, 2> mPlayers;
         size_t mActivePlayerIndex;
         QMediaPlayer* mRetiringPlayer;
+        FFmpegPlayer* mFFmpegPlayer;
         Queue* mQueue;
         MprisPlayer* mMpris;
         QTimer mPreloadTimer;
         QTimer mGaplessHandoffTimer;
         QTimer mRetireTimer;
 
+        bool mUseFFmpeg;
         bool mSettingNewTrack;
         bool mHandlingGaplessTransition;
         bool mRestoringTracks;

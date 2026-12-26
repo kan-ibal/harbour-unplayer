@@ -31,6 +31,7 @@
 #include <apefile.h>
 #include <apetag.h>
 #include <attachedpictureframe.h>
+#include <fileref.h>
 #include <flacfile.h>
 #include <id3v2tag.h>
 #include <mp4file.h>
@@ -418,6 +419,8 @@ namespace unplayer
                         }
                         return processFile(filePath, std::move(file), audioCodec);
                     }
+                    case Extension::FFmpeg:
+                        return processAnyFFmpegFile(filePath, fileutils::audioCodecFromSuffixLowered(QFileInfo(filePath).suffix().toLower()));
                     case Extension::Other:
                         error(filePath, errorCauseFormatNotSupported);
                         break;
@@ -440,6 +443,7 @@ namespace unplayer
                 virtual std::optional<ReturnValue> processFile(const QString& filePath, TagLib::RIFF::AIFF::File&& file, fileutils::AudioCodec audioCodec) { return processBaseFile(filePath, file, audioCodec); }
 
                 virtual std::optional<ReturnValue> processOnlyMimeType(const QString& filePath, QLatin1String mimeType, fileutils::AudioCodec audioCodec) = 0;
+                virtual std::optional<ReturnValue> processAnyFFmpegFile(const QString&, fileutils::AudioCodec) { return std::nullopt; }
 
                 virtual void error(const QString& filePath, const char* errorCause) = 0;
 
@@ -527,7 +531,7 @@ namespace unplayer
                     }
 
                     const TagLib::AudioProperties* audioProperties = file.audioProperties();
-                    info.duration = audioProperties->length();
+                    info.duration = audioProperties->lengthInSeconds();
                     info.bitrate = audioProperties->bitrate();
                     info.sampleRate = audioProperties->sampleRate();
                     info.channels = audioProperties->channels();
@@ -701,6 +705,16 @@ namespace unplayer
                     return std::nullopt;
                 }
 
+                std::optional<Info> processAnyFFmpegFile(const QString& filePath, fileutils::AudioCodec audioCodec) override
+                {
+                    TagLib::FileRef ref(filePath.toUtf8());
+                    if (!ref.isNull() && ref.file() && ref.file()->isValid() && ref.tag() && ref.audioProperties()) {
+                        return processBaseFile(filePath, *ref.file(), audioCodec);
+                    }
+                    error(filePath, errorCauseTagExtractionNotSupported);
+                    return Info(filePath, audioCodec, false);
+                }
+
                 void error(const QString& filePath, const char* errorCause) override
                 {
                     qWarning().nospace() << "Warning: can't read tags from " << filePath << ": " << errorCause;
@@ -867,6 +881,15 @@ namespace unplayer
                     return std::nullopt;
                 }
 
+                std::optional<AudioCodecInfo> processAnyFFmpegFile(const QString& filePath, fileutils::AudioCodec audioCodec) override
+                {
+                    TagLib::FileRef ref(filePath.toUtf8());
+                    if (!ref.isNull() && ref.file() && ref.file()->isValid() && ref.audioProperties()) {
+                        return processBaseFile(filePath, *ref.file(), audioCodec);
+                    }
+                    return AudioCodecInfo(audioCodec);
+                }
+
                 void error(const QString& filePath, const char* errorCause) override
                 {
                     qWarning().nospace() << "Warning: can't extract bits per sample for file:" << filePath << ": " << errorCause;
@@ -978,6 +1001,15 @@ namespace unplayer
                     return std::nullopt;
                 }
 
+                std::optional<ReplayGainInfo> processAnyFFmpegFile(const QString& filePath, fileutils::AudioCodec audioCodec) override
+                {
+                    TagLib::FileRef ref(filePath.toUtf8());
+                    if (!ref.isNull() && ref.file() && ref.file()->isValid()) {
+                        return processBaseFile(filePath, *ref.file(), audioCodec);
+                    }
+                    return std::nullopt;
+                }
+
                 void error(const QString& filePath, const char* errorCause) override
                 {
                     qWarning().nospace() << "Warning: can't extract ReplayGain tags for file:" << filePath << ": " << errorCause;
@@ -998,6 +1030,16 @@ namespace unplayer
 
                 std::optional<Info> processOnlyMimeType(const QString& filePath, QLatin1String, fileutils::AudioCodec) override
                 {
+                    error(filePath, errorCauseTagSavingNotSupported);
+                    return std::nullopt;
+                }
+
+                std::optional<Info> processAnyFFmpegFile(const QString& filePath, fileutils::AudioCodec audioCodec) override
+                {
+                    TagLib::FileRef ref(filePath.toUtf8());
+                    if (!ref.isNull() && ref.file() && ref.file()->isValid() && ref.tag() && ref.audioProperties()) {
+                        return SaveProcessor::processBaseFile(filePath, *ref.file(), audioCodec);
+                    }
                     error(filePath, errorCauseTagSavingNotSupported);
                     return std::nullopt;
                 }

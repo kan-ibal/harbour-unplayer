@@ -32,6 +32,15 @@ Page {
         id: remorsePopup
     }
 
+    Connections {
+        target: Unplayer.Settings
+        onLibraryDirectoryLocationChanged: {
+            listView.savedPositions = []
+            listView.goingUp = false
+            directoryTracksModel.directory = Unplayer.Settings.libraryDirectory
+        }
+    }
+
     SelectionPanel {
         id: selectionPanel
         selectionText: qsTranslate("unplayer", "%n item(s) selected", String(), directoryTracksProxyModel.selectedIndexesCount)

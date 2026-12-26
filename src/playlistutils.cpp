@@ -29,12 +29,12 @@
 #include <QFileInfo>
 #include <QSqlQuery>
 #include <QSqlError>
-#include <QStandardPaths>
 #include <QStringBuilder>
 #include <QTextStream>
 #include <QUrl>
 
 #include "librarytrack.h"
+#include "settings.h"
 #include "stdutils.h"
 
 namespace unplayer
@@ -640,9 +640,12 @@ namespace unplayer
 
     PlaylistUtils::PlaylistUtils(QObject* parent)
         : QObject(parent),
-          mPlaylistsDirectoryPath(QString::fromLatin1("%1/playlists").arg(QStandardPaths::writableLocation(QStandardPaths::MusicLocation)))
+          mPlaylistsDirectoryPath(Settings::instance()->playlistsDirectory())
     {
-
+        QObject::connect(Settings::instance(), &Settings::playlistsDirectoryLocationChanged, this, [this]() {
+            mPlaylistsDirectoryPath = Settings::instance()->playlistsDirectory();
+            emit playlistsChanged();
+        });
     }
 
     void PlaylistUtils::newPlaylist(const QString& name, const std::vector<PlaylistTrack>& tracks)

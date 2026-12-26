@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Unplayer
  * Copyright (C) 2015-2020 Alexey Rochev <equeim@gmail.com>
  *
@@ -44,6 +44,8 @@ namespace unplayer
             WAV,
             AIFF,
 
+            FFmpeg,
+
             Other
         };
 
@@ -59,13 +61,37 @@ namespace unplayer
             APE,
             LPCM,
 
-            // Unsupported
+            // Additional codecs supported by the FFmpeg backend
+            MP1,
+            MP2,
+            WMA,
+            WavPack,
+            Musepack,
+            TTA,
+            AC3,
+            EAC3,
+            DTS,
+            TrueHD,
+            MLP,
+            AMR,
+            DSD,
+            Shorten,
+            TAK,
+            RealAudio,
+            ATRAC,
+            GSM,
+            FFmpeg,
+
+            // Unsupported on QMediaPlayer (AIFFC is supported on FFmpeg backend)
             AIFFC,
             Unknown
         };
 
+        void setFFmpegSupport(bool enabled, const QString& executablePath);
+
         Extension extensionFromSuffix(const QString& suffix);
         Extension extensionFromSuffixLowered(const QString& suffixLowered);
+        AudioCodec audioCodecFromSuffixLowered(const QString& suffixLowered);
         bool isExtensionSupported(const QString& suffix);
         bool isVideoExtensionSupported(const QString& suffix);
 

@@ -72,6 +72,122 @@ Page {
                 onCheckedChanged: Unplayer.Settings.showNowPlayingCodecInfo = checked
             }
 
+            ComboBox {
+                id: audioBackendComboBox
+                label: qsTranslate("unplayer", "Audio backend")
+                menu: ContextMenu {
+                    MenuItem {
+                        text: qsTranslate("unplayer", "QMediaPlayer")
+                        onClicked: Unplayer.Settings.audioBackend = Unplayer.AudioBackend.QMediaPlayer
+                    }
+                    MenuItem {
+                        text: qsTranslate("unplayer", "FFmpeg")
+                        onClicked: Unplayer.Settings.audioBackend = Unplayer.AudioBackend.FFmpeg
+                    }
+                }
+                Component.onCompleted: {
+                    if (Unplayer.Settings.audioBackend === Unplayer.AudioBackend.FFmpeg) {
+                        currentIndex = 1
+                    }
+                }
+            }
+
+            Column {
+                width: parent.width
+                spacing: Theme.paddingSmall
+                visible: Unplayer.Settings.audioBackend === Unplayer.AudioBackend.FFmpeg
+
+                Label {
+                    x: Theme.horizontalPageMargin
+                    width: parent.width - Theme.horizontalPageMargin * 2
+                    wrapMode: Text.Wrap
+                    font.pixelSize: Theme.fontSizeExtraSmall
+                    color: Theme.secondaryColor
+                    text: {
+                        var mgr = Unplayer.FFmpegManager
+                        if (mgr.installed) {
+                            var sourceLabel = mgr.customInstalled ? qsTranslate("unplayer", "Static build")
+                                                                  : qsTranslate("unplayer", "System")
+                            var ver = mgr.version ? (" " + mgr.version) : ""
+                            return qsTranslate("unplayer", "FFmpeg: %1%2 (%3)\n%4")
+                                .arg(sourceLabel)
+                                .arg(ver)
+                                .arg(mgr.architecture)
+                                .arg(mgr.executablePath)
+                        }
+                        if (!mgr.downloadSupported) {
+                            return qsTranslate("unplayer", "FFmpeg is not installed. Prebuilt static builds are unavailable for %1.")
+                                .arg(mgr.architecture)
+                        }
+                        return qsTranslate("unplayer", "FFmpeg is not installed. Download static build (%1) to:\n%2")
+                            .arg(mgr.assetName)
+                            .arg(mgr.installDirectory)
+                    }
+                }
+
+                ProgressBar {
+                    width: parent.width
+                    visible: Unplayer.FFmpegManager.busy
+                    indeterminate: Unplayer.FFmpegManager.progress <= 0.0
+                    minimumValue: 0.0
+                    maximumValue: 1.0
+                    value: Unplayer.FFmpegManager.progress
+                    label: Unplayer.FFmpegManager.statusText
+                }
+
+                Label {
+                    x: Theme.horizontalPageMargin
+                    width: parent.width - Theme.horizontalPageMargin * 2
+                    wrapMode: Text.Wrap
+                    font.pixelSize: Theme.fontSizeExtraSmall
+                    color: Theme.secondaryHighlightColor
+                    visible: !Unplayer.FFmpegManager.busy && Unplayer.FFmpegManager.statusText.length > 0
+                    text: Unplayer.FFmpegManager.statusText
+                }
+
+                Label {
+                    x: Theme.horizontalPageMargin
+                    width: parent.width - Theme.horizontalPageMargin * 2
+                    wrapMode: Text.Wrap
+                    font.pixelSize: Theme.fontSizeExtraSmall
+                    color: "#ff6666"
+                    visible: Unplayer.FFmpegManager.errorString.length > 0
+                    text: Unplayer.FFmpegManager.errorString
+                }
+
+                Row {
+                    x: Theme.horizontalPageMargin
+                    spacing: Theme.paddingMedium
+
+                    Button {
+                        visible: !Unplayer.FFmpegManager.busy && Unplayer.FFmpegManager.downloadSupported
+                        preferredWidth: Theme.buttonWidthSmall
+                        text: Unplayer.FFmpegManager.customInstalled ? qsTranslate("unplayer", "Update FFmpeg")
+                                                                     : qsTranslate("unplayer", "Download FFmpeg")
+                        onClicked: Unplayer.FFmpegManager.download()
+                    }
+
+                    Button {
+                        visible: Unplayer.FFmpegManager.busy
+                        preferredWidth: Theme.buttonWidthSmall
+                        text: qsTranslate("unplayer", "Cancel")
+                        onClicked: Unplayer.FFmpegManager.cancelDownload()
+                    }
+
+                    Button {
+                        visible: !Unplayer.FFmpegManager.busy && Unplayer.FFmpegManager.customInstalled
+                        preferredWidth: Theme.buttonWidthSmall
+                        text: qsTranslate("unplayer", "Remove")
+                        onClicked: Unplayer.FFmpegManager.remove()
+                    }
+                }
+
+                Item {
+                    width: 1
+                    height: Theme.paddingMedium
+                }
+            }
+
             TextSwitch {
                 text: qsTranslate("unplayer", "Gapless playback")
                 description: qsTranslate("unplayer", "Preload the next track for seamless transitions between tracks")
@@ -173,32 +289,52 @@ Page {
                 Component.onCompleted: checked = Unplayer.Settings.useAlbumArtist
             }
 
-            BackgroundItem {
-                id: libraryDirectoriesItem
-
-                onClicked: pageStack.push(libraryDirectoriesPageComponent)
-
-                Label {
-                    anchors {
-                        left: parent.left
-                        leftMargin: Theme.horizontalPageMargin
-                        right: parent.right
-                        rightMargin: Theme.horizontalPageMargin
-                        verticalCenter: parent.verticalCenter
-                    }
-                    text: qsTranslate("unplayer", "Library Directories")
-                    color: libraryDirectoriesItem.highlighted ? Theme.highlightColor : Theme.primaryColor
-                    truncationMode: TruncationMode.Fade
-                }
-
-                Component {
-                    id: libraryDirectoriesPageComponent
-                    LibraryDirectoriesPage {
-                        title: qsTranslate("unplayer", "Library Directories")
-                        model: Unplayer.LibraryDirectoriesModel {
-                            type: Unplayer.LibraryDirectoriesModel.Library
+            ComboBox {
+                label: qsTranslate("unplayer", "Library directory")
+                description: Unplayer.Settings.libraryDirectory
+                menu: ContextMenu {
+                    MenuItem {
+                        text: qsTranslate("unplayer", "~/Music")
+                        onClicked: {
+                            if (Unplayer.Settings.libraryDirectoryLocation !== Unplayer.MediaLocation.Internal) {
+                                Unplayer.Settings.libraryDirectoryLocation = Unplayer.MediaLocation.Internal
+                                libraryChanged = true
+                            }
                         }
-                        Component.onDestruction: libraryChanged = changed
+                    }
+                    MenuItem {
+                        text: qsTranslate("unplayer", "sdcard/Music")
+                        onClicked: {
+                            if (Unplayer.Settings.libraryDirectoryLocation !== Unplayer.MediaLocation.SdCard) {
+                                Unplayer.Settings.libraryDirectoryLocation = Unplayer.MediaLocation.SdCard
+                                libraryChanged = true
+                            }
+                        }
+                    }
+                }
+                Component.onCompleted: {
+                    if (Unplayer.Settings.libraryDirectoryLocation === Unplayer.MediaLocation.SdCard) {
+                        currentIndex = 1
+                    }
+                }
+            }
+
+            ComboBox {
+                label: qsTranslate("unplayer", "Playlists directory")
+                description: Unplayer.Settings.playlistsDirectory
+                menu: ContextMenu {
+                    MenuItem {
+                        text: qsTranslate("unplayer", "~/Music/playlists")
+                        onClicked: Unplayer.Settings.playlistsDirectoryLocation = Unplayer.MediaLocation.Internal
+                    }
+                    MenuItem {
+                        text: qsTranslate("unplayer", "sdcard/Music/playlists")
+                        onClicked: Unplayer.Settings.playlistsDirectoryLocation = Unplayer.MediaLocation.SdCard
+                    }
+                }
+                Component.onCompleted: {
+                    if (Unplayer.Settings.playlistsDirectoryLocation === Unplayer.MediaLocation.SdCard) {
+                        currentIndex = 1
                     }
                 }
             }

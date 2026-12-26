@@ -1,4 +1,12 @@
 # Changelog
+## [2.3.0-0] - 2026-12-26
+- ffmpeg alternative player backend
+
+## [2.2.2-0] - 2026-12-17
+- update Swedish translation
+- update translations missing strings
+- library directories settings changes due to Sailjail
+
 ## [2.2.1-1] - 2026-12-16
 - change for sdcard detection
 - ability to shuffle play directories

@@ -25,6 +25,7 @@
 
 #include <QByteArray>
 #include <QCoreApplication>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QImageReader>
@@ -40,6 +41,7 @@
 #include "directorycontentmodel.h"
 #include "directorycontentproxymodel.h"
 #include "directorytracksmodel.h"
+#include "ffmpegmanager.h"
 #include "filterproxymodel.h"
 #include "genresmodel.h"
 #include "librarydirectoriesmodel.h"
@@ -66,6 +68,8 @@ namespace unplayer
         qRegisterMetaType<std::vector<int>>();
         qRegisterMetaType<LibraryTrack>();
         qRegisterMetaType<std::vector<LibraryTrack>>();
+        qRegisterMetaType<MediaLocation::Location>();
+        qRegisterMetaType<AudioBackend::Backend>();
         qRegisterMetaType<ReplayGainMode::Mode>();
 
         const char* url = "harbour.unplayer";
@@ -75,7 +79,10 @@ namespace unplayer
         qmlRegisterType<DBusService>(url, major, minor, "DBusService");
 
         qmlRegisterSingletonType<Settings>(url, major, minor, "Settings", [](QQmlEngine*, QJSEngine*) -> QObject* { return Settings::instance(); });
+        qmlRegisterUncreatableType<MediaLocation>(url, major, minor, "MediaLocation", QString());
+        qmlRegisterUncreatableType<AudioBackend>(url, major, minor, "AudioBackend", QString());
         qmlRegisterUncreatableType<ReplayGainMode>(url, major, minor, "ReplayGainMode", QString());
+        qmlRegisterSingletonType<FFmpegManager>(url, major, minor, "FFmpegManager", [](QQmlEngine*, QJSEngine*) -> QObject* { return FFmpegManager::instance(); });
         qmlRegisterSingletonType<LibraryUtils>(url, major, minor, "LibraryUtils", [](QQmlEngine*, QJSEngine*) -> QObject* { return LibraryUtils::instance(); });
 
         qmlRegisterSingletonType<Player>(url, major, minor, "Player", [](QQmlEngine*, QJSEngine*) -> QObject* { return Player::instance(); });
@@ -186,6 +193,15 @@ namespace unplayer
         return QStandardPaths::writableLocation(QStandardPaths::HomeLocation);
     }
 
+    QString Utils::homeMusicDirectory()
+    {
+        const QString musicDir(QStandardPaths::writableLocation(QStandardPaths::MusicLocation));
+        if (!musicDir.isEmpty()) {
+            return QDir::cleanPath(musicDir);
+        }
+        return QDir::cleanPath(homeDirectory() + QStringLiteral("/Music"));
+    }
+
     namespace
     {
         QString detectUserName()
@@ -251,6 +267,11 @@ namespace unplayer
             return QString();
         }
         return mediaRoot;
+    }
+
+    QString Utils::sdcardMusicDirectory()
+    {
+        return QDir::cleanPath(sdcardPath(false) + QStringLiteral("/Music"));
     }
 
     QStringList Utils::imageNameFilters()
