@@ -1,6 +1,7 @@
 * Sat Dec 26 2026 kan-ibal <kan-ibal@users.noreply.github.com> 2.3.0
 - ffmpeg alternative player backend
 - fix for missing sdcard
+- mpris support small fixes
 
 * Thu Dec 17 2026 kan-ibal <kan-ibal@users.noreply.github.com> 2.2.2
 - update Swedish translation

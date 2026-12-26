@@ -20,9 +20,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <utility>
 
 #include <QCoreApplication>
+#include <QDBusObjectPath>
 #include <QDebug>
 #include <QFileInfo>
 #include <QMediaContent>
@@ -322,7 +324,11 @@ namespace unplayer
         QObject::connect(&mRetireTimer, &QTimer::timeout, this, &Player::retireOldPlayer);
 
         mMpris->setServiceName(QLatin1String("unplayer"));
+        mMpris->setIdentity(QLatin1String("Unplayer"));
+        mMpris->setDesktopEntry(QLatin1String("harbour-unplayer"));
         mMpris->setCanControl(true);
+        mMpris->setPlaybackStatus(Mpris::Stopped);
+        updateMprisMetadata(nullptr);
 
         mMpris->setLoopStatus(loopStatus(mQueue->repeatMode()));
         QObject::connect(mQueue, &Queue::repeatModeChanged, this, [=]() {
@@ -332,6 +338,13 @@ namespace unplayer
         mMpris->setShuffle(mQueue->isShuffle());
         QObject::connect(mQueue, &Queue::shuffleChanged, this, [=]() {
             mMpris->setShuffle(mQueue->isShuffle());
+        });
+
+        QObject::connect(mQueue, &Queue::mediaArtChanged, this, [this]() {
+            const int index = mQueue->currentIndex();
+            if (index >= 0 && index < static_cast<int>(mQueue->tracks().size())) {
+                updateMprisMetadata(mQueue->tracks()[static_cast<size_t>(index)].get());
+            }
         });
 
         for (size_t i = 0; i < mPlayers.size(); ++i) {
@@ -374,6 +387,7 @@ namespace unplayer
             });
             QObject::connect(player, &QMediaPlayer::seekableChanged, this, [=](bool seek) {
                 if (i == mActivePlayerIndex && !mSettingNewTrack) {
+                    mMpris->setCanSeek(mQueue->currentIndex() != -1 && seek);
                     emit seekableChanged(seek);
                     scheduleGaplessHandoff();
                 }
@@ -394,6 +408,7 @@ namespace unplayer
         });
         QObject::connect(mFFmpegPlayer, &FFmpegPlayer::seekableChanged, this, [this](bool seek) {
             if (usingFFmpeg() && !mSettingNewTrack) {
+                mMpris->setCanSeek(mQueue->currentIndex() != -1 && seek);
                 emit seekableChanged(seek);
             }
         });
@@ -575,20 +590,52 @@ namespace unplayer
 
         QObject::connect(mMpris, &MprisPlayer::playRequested, this, &Player::play);
         QObject::connect(mMpris, &MprisPlayer::pauseRequested, this, &Player::pause);
-        QObject::connect(mMpris, &MprisPlayer::nextRequested, mQueue, &Queue::next);
-        QObject::connect(mMpris, &MprisPlayer::previousRequested, mQueue, &Queue::previous);
-        QObject::connect(mMpris, &MprisPlayer::setPositionRequested, this, [=](const QDBusObjectPath& trackId, qint64 position) {
-            const QMediaPlayer::State curState = usingFFmpeg() ? mFFmpegPlayer->state() : activePlayer()->state();
-            if (curState != QMediaPlayer::StoppedState &&
-                    mQueue->currentIndex() != -1 &&
-                    trackId.path() == mQueue->tracks()[static_cast<size_t>(mQueue->currentIndex())]->getTrackId()) {
-                setPosition(position / 1000);
+        QObject::connect(mMpris, &MprisPlayer::playPauseRequested, this, [this]() {
+            if (isPlaying()) {
+                pause();
+            } else {
+                play();
             }
         });
-        QObject::connect(mMpris, &MprisPlayer::seekRequested, this, [=](qint64 offset) {
+        QObject::connect(mMpris, &MprisPlayer::stopRequested, this, &Player::stop);
+        QObject::connect(mMpris, &MprisPlayer::nextRequested, this, [this]() {
+            if (mQueue->currentIndex() >= 0 && !mQueue->tracks().empty()) {
+                mQueue->next();
+            }
+        });
+        QObject::connect(mMpris, &MprisPlayer::previousRequested, this, [this]() {
+            if (mQueue->currentIndex() >= 0 && !mQueue->tracks().empty()) {
+                mQueue->previous();
+            }
+        });
+        QObject::connect(mMpris, &MprisPlayer::setPositionRequested, this, [=](const QDBusObjectPath& trackId, qint64 positionUs) {
+            const QMediaPlayer::State curState = usingFFmpeg() ? mFFmpegPlayer->state() : activePlayer()->state();
+            const int index = mQueue->currentIndex();
+            if (curState == QMediaPlayer::StoppedState
+                    || index < 0
+                    || index >= static_cast<int>(mQueue->tracks().size())
+                    || positionUs < 0) {
+                return;
+            }
+            if (trackId.path() != mQueue->tracks()[static_cast<size_t>(index)]->getTrackId()) {
+                return;
+            }
+            const qint64 targetMs = positionUs / 1000;
+            const qint64 durMs = duration();
+            if (durMs > 0 && targetMs > durMs) {
+                return;
+            }
+            setPosition(targetMs);
+            mMpris->setPosition(targetMs * 1000);
+        });
+        QObject::connect(mMpris, &MprisPlayer::seekRequested, this, [=](qint64 offsetUs) {
             const QMediaPlayer::State curState = usingFFmpeg() ? mFFmpegPlayer->state() : activePlayer()->state();
             if (curState != QMediaPlayer::StoppedState) {
-                setPosition(position() - (offset / 1000));
+                const qint64 durMs = duration();
+                const qint64 maxMs = (durMs > 0) ? durMs : std::numeric_limits<qint64>::max();
+                const qint64 targetMs = std::clamp<qint64>(position() + (offsetUs / 1000), 0, maxMs);
+                setPosition(targetMs);
+                mMpris->setPosition(targetMs * 1000);
             }
         });
         QObject::connect(mMpris, &MprisPlayer::loopStatusRequested, this, [=](Mpris::LoopStatus status) {
@@ -935,10 +982,12 @@ namespace unplayer
         }
 
         const qint64 pos = position();
+        const bool seek = isSeekable();
         mMpris->setPosition(pos * 1000);
+        mMpris->setCanSeek(mQueue->currentIndex() != -1 && seek);
         emit durationChanged(duration());
         emit positionChanged(pos);
-        emit seekableChanged(isSeekable());
+        emit seekableChanged(seek);
     }
 
     void Player::schedulePreloadNextTrack()
@@ -1123,12 +1172,34 @@ namespace unplayer
             mMpris->setCanPause(true);
             mMpris->setCanGoNext(true);
             mMpris->setCanGoPrevious(true);
-            mMpris->setCanSeek(true);
-            mMpris->setMetadata({{Mpris::metadataToString(Mpris::TrackId), track->getTrackId()},
-                                 {Mpris::metadataToString(Mpris::Title), track->title},
-                                 {Mpris::metadataToString(Mpris::Length), track->duration * 1000000LL},
-                                 {Mpris::metadataToString(Mpris::Artist), track->artist},
-                                 {Mpris::metadataToString(Mpris::Album), track->album}});
+            mMpris->setCanSeek(isSeekable());
+
+            QVariantMap metadata;
+            metadata.insert(Mpris::metadataToString(Mpris::TrackId),
+                            QVariant::fromValue(QDBusObjectPath(track->getTrackId())));
+            if (!track->title.isEmpty()) {
+                metadata.insert(Mpris::metadataToString(Mpris::Title), track->title);
+            }
+            if (track->duration > 0) {
+                metadata.insert(Mpris::metadataToString(Mpris::Length),
+                                static_cast<qint64>(track->duration) * 1000000LL);
+            }
+            if (!track->artist.isEmpty()) {
+                metadata.insert(Mpris::metadataToString(Mpris::Artist), QStringList{track->artist});
+            }
+            if (!track->album.isEmpty()) {
+                metadata.insert(Mpris::metadataToString(Mpris::Album), track->album);
+            }
+            const QString mediaArt(mQueue->currentMediaArt());
+            if (!mediaArt.isEmpty() && !mediaArt.startsWith(QLatin1String("image://"))) {
+                const QUrl artUrl(mediaArt.startsWith(QLatin1String("file://"))
+                                  ? QUrl(mediaArt)
+                                  : QUrl::fromLocalFile(mediaArt));
+                if (artUrl.isValid()) {
+                    metadata.insert(QStringLiteral("mpris:artUrl"), artUrl.toString());
+                }
+            }
+            mMpris->setMetadata(metadata);
         }
     }
 

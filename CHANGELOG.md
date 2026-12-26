@@ -2,6 +2,7 @@
 ## [2.3.0-1] - 2026-12-26
 - ffmpeg alternative player backend
 - fix for missing sdcard
+- mpris support small fixes
 
 ## [2.2.2-0] - 2026-12-17
 - update Swedish translation

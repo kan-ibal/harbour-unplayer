@@ -38,7 +38,8 @@ namespace unplayer
         {
             SignalHandler::exitRequested = true;
             char tmp = 0;
-            write(signalsFd[0], &tmp, sizeof(tmp));
+            const ssize_t written = write(signalsFd[0], &tmp, sizeof(tmp));
+            Q_UNUSED(written);
         }
     }
 
@@ -78,7 +79,8 @@ namespace unplayer
             // This lambda will be executed only after calling QCoreApplication::exec()
             notifier->setEnabled(false);
             char tmp;
-            read(socket, &tmp, sizeof(tmp));
+            const ssize_t bytesRead = read(socket, &tmp, sizeof(tmp));
+            Q_UNUSED(bytesRead);
             QCoreApplication::quit();
             notifier->setEnabled(true);
         });
